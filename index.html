@@ -269,32 +269,6 @@
             <span>+ Новая раздача</span>
           </button>
 
-          <!-- Export JSONs Button -->
-          <button 
-            id="adminExportBtn"
-            onclick="exportAllFiles()" 
-            title="Скачать JSON файлы для ручного коммита в GitHub"
-            class="hidden liquid-glass-pill px-3 py-1.5 text-xs text-zinc-300 hover:text-white items-center gap-1.5 cursor-pointer"
-          >
-            <svg class="w-3.5 h-3.5 text-apple-cyan" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            <span class="hidden sm:inline">Экспорт JSON</span>
-          </button>
-
-          <!-- GitHub Auto-Sync Button -->
-          <button 
-            id="adminGithubBtn"
-            onclick="syncAllToGitHub(true)" 
-            title="Опубликовать изменения на GitHub, чтобы их увидели все пользователи"
-            class="hidden liquid-glass-pill px-3 py-1.5 text-xs text-emerald-300 hover:text-white border-emerald-500/30 items-center gap-1.5 cursor-pointer"
-          >
-            <span>☁️</span>
-            <span id="adminGithubBtnText" class="hidden sm:inline">На GitHub</span>
-          </button>
-
           <!-- Auth Status Container -->
           <div id="authContainer" class="flex items-center gap-2">
             <!-- Filled by JS -->
@@ -570,32 +544,12 @@
           </div>
         </div>
 
-                <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
+        <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
           <div class="flex items-center justify-between">
-            <div class="text-sm font-semibold text-white">📦 Начальная версия (.ZIP с Google Drive):</div>
-            <button type="button" onclick="openDrivePicker('create')" class="px-2.5 py-1 rounded-full bg-apple-blue/20 hover:bg-apple-blue/30 text-apple-cyan border border-apple-cyan/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24"><path fill="currentColor" d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
-              <span>🔍 Найти .ZIP на Google Диске</span>
-            </button>
-          </div>
-
-          <!-- Quick Drive Finder Mini-Bar -->
-          <div class="p-2.5 rounded-xl bg-black/40 border border-white/10 space-y-2">
-            <div class="flex items-center justify-between text-[11px]">
-              <span class="text-zinc-400 font-medium">Поиск архива в папке K0YE1 Google Drive:</span>
-              <a href="https://drive.google.com/drive/folders/1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0" target="_blank" class="text-apple-cyan hover:underline">📁 Открыть папку на Диске ↗</a>
-            </div>
-            <div class="relative">
-              <input 
-                id="driveSearchInputCreate" 
-                type="text" 
-                oninput="searchDriveFiles('create', this.value)"
-                placeholder="Начните вводить название игры/программы для поиска .ZIP..." 
-                class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-white text-xs placeholder-zinc-500 focus:outline-none focus:border-apple-blue"
-              >
-              <svg class="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            </div>
-            <div id="driveResultsCreate" class="hidden space-y-1 max-h-36 overflow-y-auto pr-1"></div>
+            <div class="text-sm font-semibold text-white">📦 Файл релиза (.ZIP / .APK):</div>
+            <a href="https://drive.google.com/drive/folders/1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0" target="_blank" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-apple-cyan text-xs font-medium transition-colors">
+              📁 Открыть папку Liquid Hub ↗
+            </a>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -604,17 +558,17 @@
               <input required id="newVersion" type="text" placeholder="v1.0 / Build 2026" class="w-full px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white text-xs">
             </div>
             <div>
-              <label class="block text-zinc-400 text-xs mb-1">Размер .ZIP архива *</label>
+              <label class="block text-zinc-400 text-xs mb-1">Размер архива *</label>
               <input required id="newSize" type="text" placeholder="42.5 GB / 1.8 GB" class="w-full px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white text-xs">
             </div>
           </div>
           <div>
-            <label class="block text-zinc-400 text-xs mb-1">Прямая ссылка на Google Drive (.ZIP) *</label>
-            <input required id="newDriveUrl" type="url" placeholder="https://drive.google.com/file/d/.../view?usp=sharing" class="w-full px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-apple-blue">
+            <label class="block text-zinc-400 text-xs mb-1">Ссылка на файл с Google Drive *</label>
+            <input required id="newDriveUrl" type="url" placeholder="https://drive.google.com/file/d/.../view" class="w-full px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-apple-blue">
           </div>
           <div>
-            <label class="block text-zinc-400 text-xs mb-1">Примечание к версии (патчноут / особенности)</label>
-            <input id="newVersionNote" type="text" placeholder="Актуальный релиз со всеми DLC и кряком от K0YE1" class="w-full px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white text-xs">
+            <label class="block text-zinc-400 text-xs mb-1">Примечание к версии (необязательно)</label>
+            <input id="newVersionNote" type="text" placeholder="Актуальный релиз со всеми DLC от K0YE1" class="w-full px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white text-xs">
           </div>
         </div>
 
@@ -677,26 +631,8 @@
           </div>
         </div>
 
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <label class="block text-zinc-300 font-medium">Прямая ссылка Google Drive (.ZIP) *</label>
-            <button type="button" onclick="openDrivePicker('append')" class="text-[11px] text-apple-cyan hover:underline font-semibold cursor-pointer">
-              🔍 Найти архив в папке Drive
-            </button>
-          </div>
-
-          <div class="relative">
-            <input 
-              id="driveSearchInputAppend" 
-              type="text" 
-              oninput="searchDriveFiles('append', this.value)"
-              placeholder="Поиск по имени файла на Google Диске..." 
-              class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-white text-xs placeholder-zinc-500 focus:outline-none focus:border-apple-blue mb-1"
-            >
-            <svg class="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          </div>
-          <div id="driveResultsAppend" class="hidden space-y-1 max-h-32 overflow-y-auto pr-1"></div>
-
+        <div>
+          <label class="block text-zinc-300 font-medium mb-1">Ссылка на файл с Google Drive *</label>
           <input required id="appendVersionDriveUrl" type="url" placeholder="https://drive.google.com/file/d/..." class="w-full px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-apple-blue">
         </div>
 
@@ -1143,19 +1079,13 @@
     function updateAuthUI() {
       const authContainer = document.getElementById('authContainer');
       const adminCreateBtn = document.getElementById('adminCreateBtn');
-      const adminExportBtn = document.getElementById('adminExportBtn');
-      const adminGithubBtn = document.getElementById('adminGithubBtn');
       const guestWarningBanner = document.getElementById('guestWarningBanner');
 
       // Creator Admin Controls (Visible ONLY for authorized Creator)
       if (isCreatorMode) {
         if (adminCreateBtn) { adminCreateBtn.classList.remove('hidden'); adminCreateBtn.classList.add('flex'); }
-        if (adminExportBtn) { adminExportBtn.classList.remove('hidden'); adminExportBtn.classList.add('flex'); }
-        if (adminGithubBtn) { adminGithubBtn.classList.remove('hidden'); adminGithubBtn.classList.add('flex'); }
       } else {
         if (adminCreateBtn) { adminCreateBtn.classList.add('hidden'); adminCreateBtn.classList.remove('flex'); }
-        if (adminExportBtn) { adminExportBtn.classList.add('hidden'); adminExportBtn.classList.remove('flex'); }
-        if (adminGithubBtn) { adminGithubBtn.classList.add('hidden'); adminGithubBtn.classList.remove('flex'); }
       }
 
       // Guest banner visibility
