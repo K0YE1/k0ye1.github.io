@@ -329,15 +329,15 @@
       <section class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <!-- Main Categories -->
-          <div class="flex items-center gap-2 p-1.5 rounded-full bg-white/[0.05] border border-white/10 backdrop-blur-xl">
+          <div class="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl sm:rounded-full bg-white/[0.05] border border-white/10 backdrop-blur-xl">
             <button onclick="setCategory('all')" id="cat-all" class="liquid-glass-pill active px-4 py-1.5 text-xs sm:text-sm font-medium cursor-pointer">
-              Все релизы
+              Все
             </button>
             <button onclick="setCategory('games')" id="cat-games" class="liquid-glass-pill px-4 py-1.5 text-xs sm:text-sm font-medium text-zinc-300 cursor-pointer">
-              🎮 ПК Игры (Games.json)
+              🎮 ПК Игры
             </button>
             <button onclick="setCategory('software')" id="cat-software" class="liquid-glass-pill px-4 py-1.5 text-xs sm:text-sm font-medium text-zinc-300 cursor-pointer">
-              💻 ПК Софт (Soft.json)
+              💻 ПК Софт
             </button>
             <button onclick="setCategory('android_games')" id="cat-android_games" class="liquid-glass-pill px-4 py-1.5 text-xs sm:text-sm font-medium text-zinc-300 cursor-pointer flex items-center gap-1.5">
               <span>🤖</span> <span>Android Игры</span>
@@ -349,10 +349,10 @@
 
           <!-- Crack Status Quick Filter -->
           <div class="flex items-center gap-2 overflow-x-auto py-1 max-w-full">
-            <span class="text-xs text-zinc-500 whitespace-nowrap pl-1">Статус:</span>
-            <button onclick="setCrackFilter('all')" class="text-xs px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/15 text-zinc-400 hover:text-white transition-colors cursor-pointer">Все</button>
-            <button onclick="setCrackFilter('cracked')" class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-colors cursor-pointer">🔓 Взломанные</button>
-            <button onclick="setCrackFilter('clean')" class="text-xs px-2.5 py-1 rounded-full bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 transition-colors cursor-pointer">🛡️ Лицензия / Free</button>
+            <span class="text-xs text-zinc-500 whitespace-nowrap pl-1">Тип:</span>
+            <button onclick="setCrackFilter('all')" id="crack-all" class="text-xs px-3 py-1 rounded-full bg-white/15 text-white border border-white/25 font-medium transition-colors cursor-pointer">Все</button>
+            <button onclick="setCrackFilter('cracked')" id="crack-cracked" class="text-xs px-3 py-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-colors cursor-pointer">🔓 Взломанные</button>
+            <button onclick="setCrackFilter('clean')" id="crack-clean" class="text-xs px-3 py-1 rounded-full bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 transition-colors cursor-pointer">🛡️ Лицензия / Free</button>
           </div>
         </div>
       </section>
@@ -361,25 +361,8 @@
       <section class="space-y-4">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2.5">
-            <h2 id="sectionTitle" class="text-xl sm:text-2xl font-bold tracking-tight text-white">Каталог раздач K0YE1</h2>
-            <span id="itemsCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-white/10 text-zinc-400 font-mono">0 раздач</span>
-          </div>
-          <div class="flex items-center gap-2 text-xs">
-            <button onclick="downloadJson('games')" class="text-zinc-400 hover:text-apple-cyan transition-colors underline cursor-pointer">
-              💾 Скачать Games.json
-            </button>
-            <span class="text-zinc-600">•</span>
-            <button onclick="downloadJson('soft')" class="text-zinc-400 hover:text-apple-cyan transition-colors underline cursor-pointer">
-              💾 Soft.json
-            </button>
-            <span class="text-zinc-600">•</span>
-            <button onclick="downloadJson('android_games')" class="text-zinc-400 hover:text-emerald-400 transition-colors underline cursor-pointer">
-              🤖 AndroidGames.json
-            </button>
-            <span class="text-zinc-600">•</span>
-            <button onclick="downloadJson('android_soft')" class="text-zinc-400 hover:text-emerald-400 transition-colors underline cursor-pointer">
-              📱 AndroidSoft.json
-            </button>
+            <h2 id="sectionTitle" class="text-xl sm:text-2xl font-bold tracking-tight text-white">Все релизы от K0YE1</h2>
+            <span id="itemsCountBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-white/10 text-zinc-300 font-mono">0</span>
           </div>
         </div>
 
@@ -400,9 +383,9 @@
           <span class="text-apple-cyan font-medium">Репаки и релизы от K0YE1</span>
         </div>
         <div class="flex items-center gap-4 text-zinc-400">
-          <span>Файлы: Games.json & Soft.json</span>
+          <span>Архивы .ZIP & .APK</span>
           <span>•</span>
-          <span>Картинки: Gamesimages/ & Softimages/</span>
+          <span>Быстрая загрузка с Google Drive</span>
         </div>
       </div>
     </footer>
@@ -504,7 +487,7 @@
           </div>
           <div>
             <h3 class="text-lg font-bold text-white">Добавить раздачу в каталог K0YE1</h3>
-            <p class="text-xs text-zinc-400">Сохраняется в Games.json или Soft.json</p>
+            <p class="text-xs text-zinc-400">Раздача сразу появится в выбранном разделе сайта</p>
           </div>
         </div>
         <button onclick="closeCreateModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-zinc-300 cursor-pointer">
@@ -522,10 +505,10 @@
           <div>
             <label class="block text-zinc-300 font-medium mb-1">Категория *</label>
             <select id="newCategory" onchange="handleCategoryChange(this.value)" class="w-full px-3.5 py-2 rounded-xl bg-[#1c1c24] border border-white/10 text-white focus:outline-none focus:border-apple-blue">
-              <option value="games">🎮 ПК Игра (Games.json)</option>
-              <option value="software">💻 ПК Программа (Soft.json)</option>
-              <option value="android_games">🤖 Android Игра (AndroidGames.json)</option>
-              <option value="android_soft">📱 Android Программа (AndroidSoft.json)</option>
+              <option value="games">🎮 ПК Игра</option>
+              <option value="software">💻 ПК Программа</option>
+              <option value="android_games">🤖 Android Игра</option>
+              <option value="android_soft">📱 Android Программа</option>
             </select>
           </div>
         </div>
@@ -768,7 +751,7 @@
       </div>
 
       <p class="text-[11px] text-zinc-500">
-        Создатель сайта (<span class="text-apple-cyan">metaquestvropen@gmail.com</span>) получает автоматический доступ к добавлению раздач при входе.
+        Быстрое скачивание архивов .ZIP и .APK без ожидания для всех авторизованных пользователей.
       </p>
 
     </div>
@@ -1399,6 +1382,15 @@
 
     function setCrackFilter(filter) {
       currentCrackFilter = filter;
+      ['all', 'cracked', 'clean'].forEach(f => {
+        const btn = document.getElementById('crack-' + f);
+        if (!btn) return;
+        if (f === filter) {
+          btn.classList.add('ring-2', 'ring-white/40', 'font-semibold');
+        } else {
+          btn.classList.remove('ring-2', 'ring-white/40', 'font-semibold');
+        }
+      });
       renderCatalog();
     }
 
