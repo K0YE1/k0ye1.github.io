@@ -912,6 +912,9 @@
 
       const adminToken = localStorage.getItem('k0ye1_admin_auth');
       isCreatorMode = (adminToken === 'authorized_k0ye1_creator');
+      if (isCreatorMode) {
+        loadCreatorGitHubVault(currentUserEmail || CREATOR_EMAIL);
+      }
 
       // 2. Load JSON files safely (PC + Android) with cache-busting so friends always see updates
       const ts = Date.now();
@@ -1072,11 +1075,12 @@
       if (picture) localStorage.setItem('k0ye1_user_picture', picture);
       if (name) localStorage.setItem('k0ye1_user_name', name);
 
-      // Creator check: if logged in as metaquestvropen@gmail.com -> automatically K0YE1 Creator Admin!
+      // Creator check: if logged in as CREATOR_EMAIL -> automatically K0YE1 Creator Admin!
       if (email.toLowerCase() === CREATOR_EMAIL.toLowerCase()) {
         isCreatorMode = true;
         localStorage.setItem('k0ye1_admin_auth', 'authorized_k0ye1_creator');
-        alert("👑 Добро пожаловать, Создатель K0YE1 (" + email + ")! Права администратора активированы.");
+        loadCreatorGitHubVault(email);
+        alert("👑 Добро пожаловать, Создатель K0YE1! Права администратора активированы.");
       } else {
         isCreatorMode = false;
         localStorage.removeItem('k0ye1_admin_auth');
@@ -2180,6 +2184,29 @@
       return localStorage.getItem('k0ye1_gh_token') || '';
     }
 
+    async function loadCreatorGitHubVault(email) {
+      if (!email || email.toLowerCase() !== CREATOR_EMAIL.toLowerCase()) return '';
+      if (getGitHubToken()) return getGitHubToken();
+      try {
+        const res = await fetch(`vault.dat?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return '';
+        const b64 = (await res.text()).trim();
+        const binStr = atob(b64);
+        const key = CREATOR_EMAIL;
+        let decoded = '';
+        for (let i = 0; i < binStr.length; i++) {
+          decoded += String.fromCharCode(binStr.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+        }
+        if (decoded.startsWith('ghp_') || decoded.startsWith('github_pat_')) {
+          localStorage.setItem('k0ye1_gh_token', decoded);
+          return decoded;
+        }
+      } catch (e) {
+        console.warn('Vault load notice:', e);
+      }
+      return '';
+    }
+
     function ensureGitHubToken() {
       let token = getGitHubToken();
       if (token) return token;
@@ -2398,7 +2425,13 @@
       }
 
       let finalCover = normalizeCoverUrl(document.getElementById('newCoverUrl').value) || defaultCover;
-      const token = ensureGitHubToken();
+      let token = getGitHubToken();
+      if (!token) {
+        token = await loadCreatorGitHubVault(currentUserEmail || CREATOR_EMAIL);
+      }
+      if (!token) {
+        token = ensureGitHubToken();
+      }
 
       // If user picked a local image file from PC
       if (pendingCoverFile) {
