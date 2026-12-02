@@ -1,1 +1,33 @@
-[]
+[
+  {
+    "id": 1795771672203,
+    "title": "Grand Theft Auto III",
+    "category": "games",
+    "author": "Репак от K0YE1",
+    "genre": "РПГ",
+    "cover": "GTA3.jpg",
+    "desc": "Ничего не вырезано",
+    "isCracked": true,
+    "crackLabel": "🔓 Взломана (Таблетка вшита)",
+    "crackType": "cracked_auto",
+    "recommendedHardware": {
+      "cpu": "Pentium III",
+      "gpu": "Direct3D",
+      "ram": "96 МБ",
+      "vram": "16 МБ"
+    },
+    "versions": [
+      {
+        "id": "v_1795771672203",
+        "name": "Релиз K0YE1",
+        "size": "767 МБ",
+        "driveUrl": "https://drive.google.com/file/d/1XwNckt1Z2yCOUoqbacJsR1JBWqr-MGtm/view?usp=sharing",
+        "date": "Только что",
+        "note": "Релиз от K0YE1"
+      }
+    ],
+    "selectedVersionId": "v_1795771672203",
+    "size": "767 МБ",
+    "driveUrl": "https://drive.google.com/file/d/1XwNckt1Z2yCOUoqbacJsR1JBWqr-MGtm/view?usp=sharing"
+  }
+]
