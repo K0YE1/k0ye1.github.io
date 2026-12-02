@@ -1,1 +1,33 @@
-[]
+[
+  {
+    "id": 1796200624833,
+    "title": "Bass Booster & Treble Booster App",
+    "category": "software",
+    "author": "Realese от K0YE1",
+    "genre": "Звук",
+    "cover": "https://yt3.googleusercontent.com/6abnamOFbAu4BsPkHqaXL5_LDoHyFpyCbeNDQ5W44yo7ABqQCE6dtGO4VG0rj_kvvAATOaKJyQ=s160-c-k-c0x00ffffff-no-rj",
+    "desc": "Пайтон собран в .exe файл.",
+    "isCracked": false,
+    "crackLabel": "🟢 Бесплатная (Open Source / Free)",
+    "crackType": "clean_free",
+    "recommendedHardware": {
+      "cpu": "Intel Core i3",
+      "gpu": "не нужна",
+      "ram": "512 МБ",
+      "vram": "не нужна"
+    },
+    "versions": [
+      {
+        "id": "v_1796200616531",
+        "name": "V1",
+        "size": "129 МБ",
+        "driveUrl": "https://drive.google.com/file/d/1Bul90y_cTqmlQekbeVSZrK_4PmxVyGzH/view?usp=sharing",
+        "date": "Только что",
+        "note": "Релиз от K0YE1"
+      }
+    ],
+    "selectedVersionId": "v_1796200616531",
+    "size": "129 МБ",
+    "driveUrl": "https://drive.google.com/file/d/1Bul90y_cTqmlQekbeVSZrK_4PmxVyGzH/view?usp=sharing"
+  }
+]
