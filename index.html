@@ -1272,15 +1272,43 @@
     }
 
     // ==================== 30-SECOND DOWNLOAD LOGIC ====================
+    function getDirectDriveDownloadUrl(rawUrl) {
+      const url = (rawUrl || '').trim();
+      if (!url) return url;
+      let fileId = null;
+      const m1 = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (m1 && m1[1]) fileId = m1[1];
+      if (!fileId) {
+        const m2 = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        if (m2 && m2[1] && url.includes('google.com')) fileId = m2[1];
+      }
+      if (fileId) {
+        return `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`;
+      }
+      return url;
+    }
+
+    function startDirectDownload(directUrl) {
+      const a = document.createElement('a');
+      a.href = directUrl;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
     function triggerDownload(driveUrl, itemName) {
+      const directUrl = getDirectDriveDownloadUrl(driveUrl);
       if (currentUserEmail) {
-        window.open(driveUrl, '_blank');
+        startDirectDownload(directUrl);
         return;
       }
-      openDownloadTimer(driveUrl, itemName);
+      openDownloadTimer(directUrl, itemName);
     }
 
     function openDownloadTimer(driveUrl, itemName) {
+      const directUrl = getDirectDriveDownloadUrl(driveUrl);
       const titleElem = document.getElementById('timerTargetTitle');
       const countdownElem = document.getElementById('countdownNumber');
       const circleElem = document.getElementById('timerCircle');
@@ -1289,7 +1317,7 @@
 
       if (titleElem) titleElem.textContent = itemName || 'Архив .ZIP';
       if (readyBtn) {
-        readyBtn.href = driveUrl;
+        readyBtn.href = directUrl;
         readyBtn.classList.add('hidden');
         readyBtn.classList.remove('flex');
       }
