@@ -273,7 +273,7 @@
           <button 
             id="adminExportBtn"
             onclick="exportAllFiles()" 
-            title="Скачать Games.json и Soft.json для коммита в GitHub"
+            title="Скачать JSON файлы для ручного коммита в GitHub"
             class="hidden liquid-glass-pill px-3 py-1.5 text-xs text-zinc-300 hover:text-white items-center gap-1.5 cursor-pointer"
           >
             <svg class="w-3.5 h-3.5 text-apple-cyan" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -282,6 +282,17 @@
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
             <span class="hidden sm:inline">Экспорт JSON</span>
+          </button>
+
+          <!-- GitHub Auto-Sync Button -->
+          <button 
+            id="adminGithubBtn"
+            onclick="syncAllToGitHub(true)" 
+            title="Опубликовать изменения на GitHub, чтобы их увидели все пользователи"
+            class="hidden liquid-glass-pill px-3 py-1.5 text-xs text-emerald-300 hover:text-white border-emerald-500/30 items-center gap-1.5 cursor-pointer"
+          >
+            <span>☁️</span>
+            <span id="adminGithubBtnText" class="hidden sm:inline">На GitHub</span>
           </button>
 
           <!-- Auth Status Container -->
@@ -536,10 +547,19 @@
         </div>
 
         <div>
-          <label class="block text-zinc-300 font-medium mb-1">Путь к обложке или URL *</label>
-          <input required id="newCoverUrl" type="text" placeholder="Gamesimages/cover.jpg" class="w-full px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-apple-blue">
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-zinc-300 font-medium">Обложка (URL, ссылка Google Drive или файл с ПК) *</label>
+            <label for="newCoverFile" class="px-2.5 py-1 rounded-full bg-apple-blue/20 hover:bg-apple-blue/30 text-apple-cyan border border-apple-cyan/30 text-[11px] font-semibold cursor-pointer transition-colors">
+              🖼️ Выбрать с ПК
+            </label>
+            <input id="newCoverFile" type="file" accept="image/*" onchange="handleCoverFileSelect(event)" class="hidden">
+          </div>
+          <div class="flex items-center gap-3">
+            <input required id="newCoverUrl" type="text" placeholder="gamesimages/cover.jpg или https://..." oninput="previewCoverInput(this.value)" class="flex-1 px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-apple-blue">
+            <img id="newCoverPreview" src="" alt="" class="hidden w-12 h-10 rounded-lg object-cover border border-white/20 shrink-0">
+          </div>
           <p id="coverHint" class="text-[11px] text-zinc-400 mt-1">
-            💡 Закиньте картинку в папку <code class="text-apple-cyan">Gamesimages/</code> и укажите: <code class="text-zinc-200">Gamesimages/ваша_картинка.jpg</code> (или вставьте прямую интернет-ссылку).
+            💡 Выберите картинку с ПК (загрузится в <code class="text-apple-cyan">gamesimages/</code> на GitHub автоматически) или вставьте прямую ссылку / ссылку Google Drive.
           </p>
         </div>
 
@@ -910,57 +930,51 @@
       const adminToken = localStorage.getItem('k0ye1_admin_auth');
       isCreatorMode = (adminToken === 'authorized_k0ye1_creator');
 
-      // 2. Load JSON files safely (PC + Android)
-      let loadedGames = [];
-      let loadedSoft = [];
-      let loadedAndroidGames = [];
-      let loadedAndroidSoft = [];
+      // 2. Load JSON files safely (PC + Android) with cache-busting so friends always see updates
+      const ts = Date.now();
+      let loadedGames = null;
+      let loadedSoft = null;
+      let loadedAndroidGames = null;
+      let loadedAndroidSoft = null;
 
       try {
-        const res = await fetch('Games.json');
+        const res = await fetch(`Games.json?t=${ts}`, { cache: 'no-store' });
         if (res.ok) loadedGames = await res.json();
       } catch(e) {}
 
       try {
-        const res = await fetch('Soft.json');
+        const res = await fetch(`Soft.json?t=${ts}`, { cache: 'no-store' });
         if (res.ok) loadedSoft = await res.json();
       } catch(e) {}
 
       try {
-        const res = await fetch('AndroidGames.json');
+        const res = await fetch(`AndroidGames.json?t=${ts}`, { cache: 'no-store' });
         if (res.ok) loadedAndroidGames = await res.json();
       } catch(e) {}
 
       try {
-        const res = await fetch('AndroidSoft.json');
+        const res = await fetch(`AndroidSoft.json?t=${ts}`, { cache: 'no-store' });
         if (res.ok) loadedAndroidSoft = await res.json();
       } catch(e) {}
 
-      // Fallback from localStorage
-      const storedGames = localStorage.getItem('k0ye1_games_data');
-      if (storedGames && (!loadedGames || loadedGames.length === 0)) {
-        try { loadedGames = JSON.parse(storedGames); } catch(e){}
-      }
+      // Fallback from localStorage ONLY if fetch failed (e.g. file://) or if Creator has unsynced local items
+      const useLocalIfEmpty = (fetched, storageKey) => {
+        if (Array.isArray(fetched)) {
+          if (isCreatorMode && fetched.length === 0) {
+            try {
+              const local = JSON.parse(localStorage.getItem(storageKey) || '[]');
+              if (local.length > 0) return local;
+            } catch(e) {}
+          }
+          return fetched;
+        }
+        try { return JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch(e) { return []; }
+      };
 
-      const storedSoft = localStorage.getItem('k0ye1_soft_data');
-      if (storedSoft && (!loadedSoft || loadedSoft.length === 0)) {
-        try { loadedSoft = JSON.parse(storedSoft); } catch(e){}
-      }
-
-      const storedAndroidGames = localStorage.getItem('k0ye1_android_games_data');
-      if (storedAndroidGames && (!loadedAndroidGames || loadedAndroidGames.length === 0)) {
-        try { loadedAndroidGames = JSON.parse(storedAndroidGames); } catch(e){}
-      }
-
-      const storedAndroidSoft = localStorage.getItem('k0ye1_android_soft_data');
-      if (storedAndroidSoft && (!loadedAndroidSoft || loadedAndroidSoft.length === 0)) {
-        try { loadedAndroidSoft = JSON.parse(storedAndroidSoft); } catch(e){}
-      }
-
-      gamesList = loadedGames || [];
-      softList = loadedSoft || [];
-      androidGamesList = loadedAndroidGames || [];
-      androidSoftList = loadedAndroidSoft || [];
+      gamesList = useLocalIfEmpty(loadedGames, 'k0ye1_games_data');
+      softList = useLocalIfEmpty(loadedSoft, 'k0ye1_soft_data');
+      androidGamesList = useLocalIfEmpty(loadedAndroidGames, 'k0ye1_android_games_data');
+      androidSoftList = useLocalIfEmpty(loadedAndroidSoft, 'k0ye1_android_soft_data');
 
       persistData();
       updateAuthUI();
@@ -1130,15 +1144,18 @@
       const authContainer = document.getElementById('authContainer');
       const adminCreateBtn = document.getElementById('adminCreateBtn');
       const adminExportBtn = document.getElementById('adminExportBtn');
+      const adminGithubBtn = document.getElementById('adminGithubBtn');
       const guestWarningBanner = document.getElementById('guestWarningBanner');
 
       // Creator Admin Controls (Visible ONLY for authorized Creator)
       if (isCreatorMode) {
         if (adminCreateBtn) { adminCreateBtn.classList.remove('hidden'); adminCreateBtn.classList.add('flex'); }
         if (adminExportBtn) { adminExportBtn.classList.remove('hidden'); adminExportBtn.classList.add('flex'); }
+        if (adminGithubBtn) { adminGithubBtn.classList.remove('hidden'); adminGithubBtn.classList.add('flex'); }
       } else {
         if (adminCreateBtn) { adminCreateBtn.classList.add('hidden'); adminCreateBtn.classList.remove('flex'); }
         if (adminExportBtn) { adminExportBtn.classList.add('hidden'); adminExportBtn.classList.remove('flex'); }
+        if (adminGithubBtn) { adminGithubBtn.classList.add('hidden'); adminGithubBtn.classList.remove('flex'); }
       }
 
       // Guest banner visibility
@@ -1320,35 +1337,35 @@
 
       if (cat === 'software') {
         if (heading) heading.textContent = '⚡ Рекомендуем для комфортной работы (Железо ПК):';
-        if (coverInput && (!coverInput.value || coverInput.value.startsWith('Gamesimages/') || coverInput.value.startsWith('Androidimages/'))) {
-          coverInput.placeholder = 'Softimages/cover.jpg';
+        if (coverInput && (!coverInput.value || coverInput.value.toLowerCase().startsWith('gamesimages/') || coverInput.value.toLowerCase().startsWith('androidimages/'))) {
+          coverInput.placeholder = 'softimages/cover.jpg или https://...';
         }
         if (coverHint) {
-          coverHint.innerHTML = '💡 Закиньте картинку в папку <code class="text-apple-cyan">Softimages/</code> и укажите: <code class="text-zinc-200">Softimages/ваша_картинка.jpg</code> (или прямую ссылку).';
+          coverHint.innerHTML = '💡 Выберите картинку с ПК (загрузится в <code class="text-apple-cyan">softimages/</code> на GitHub автоматически) или вставьте прямую ссылку / ссылку Google Drive.';
         }
       } else if (cat === 'android_games') {
         if (heading) heading.textContent = '⚡ Рекомендуем для игры (Требования Android):';
-        if (coverInput && (!coverInput.value || coverInput.value.startsWith('Gamesimages/') || coverInput.value.startsWith('Softimages/'))) {
-          coverInput.placeholder = 'Androidimages/game.jpg';
+        if (coverInput && (!coverInput.value || coverInput.value.toLowerCase().startsWith('gamesimages/') || coverInput.value.toLowerCase().startsWith('softimages/'))) {
+          coverInput.placeholder = 'androidimages/game.jpg или https://...';
         }
         if (coverHint) {
-          coverHint.innerHTML = '💡 Закиньте картинку в папку <code class="text-apple-cyan">Androidimages/</code> и укажите: <code class="text-zinc-200">Androidimages/game.jpg</code> (или прямую ссылку).';
+          coverHint.innerHTML = '💡 Выберите картинку с ПК (загрузится в <code class="text-apple-cyan">androidimages/</code> на GitHub автоматически) или вставьте прямую ссылку / ссылку Google Drive.';
         }
       } else if (cat === 'android_soft') {
         if (heading) heading.textContent = '⚡ Рекомендуем для работы (Требования Android):';
-        if (coverInput && (!coverInput.value || coverInput.value.startsWith('Gamesimages/') || coverInput.value.startsWith('Softimages/'))) {
-          coverInput.placeholder = 'Androidimages/app.jpg';
+        if (coverInput && (!coverInput.value || coverInput.value.toLowerCase().startsWith('gamesimages/') || coverInput.value.toLowerCase().startsWith('softimages/'))) {
+          coverInput.placeholder = 'androidimages/app.jpg или https://...';
         }
         if (coverHint) {
-          coverHint.innerHTML = '💡 Закиньте картинку в папку <code class="text-apple-cyan">Androidimages/</code> и укажите: <code class="text-zinc-200">Androidimages/app.jpg</code> (или прямую ссылку).';
+          coverHint.innerHTML = '💡 Выберите картинку с ПК (загрузится в <code class="text-apple-cyan">androidimages/</code> на GitHub автоматически) или вставьте прямую ссылку / ссылку Google Drive.';
         }
       } else {
         if (heading) heading.textContent = '⚡ Рекомендуем играть с (Железо ПК):';
-        if (coverInput && (!coverInput.value || coverInput.value.startsWith('Softimages/') || coverInput.value.startsWith('Androidimages/'))) {
-          coverInput.placeholder = 'Gamesimages/cover.jpg';
+        if (coverInput && (!coverInput.value || coverInput.value.toLowerCase().startsWith('softimages/') || coverInput.value.toLowerCase().startsWith('androidimages/'))) {
+          coverInput.placeholder = 'gamesimages/cover.jpg или https://...';
         }
         if (coverHint) {
-          coverHint.innerHTML = '💡 Закиньте картинку в папку <code class="text-apple-cyan">Gamesimages/</code> и укажите: <code class="text-zinc-200">Gamesimages/ваша_картинка.jpg</code> (или прямую ссылку).';
+          coverHint.innerHTML = '💡 Выберите картинку с ПК (загрузится в <code class="text-apple-cyan">gamesimages/</code> на GitHub автоматически) или вставьте прямую ссылку / ссылку Google Drive.';
         }
       }
     }
@@ -1386,7 +1403,7 @@
     }
 
     // ==================== DELETE CARD FUNCTION ====================
-    function deleteCard(id, event) {
+    async function deleteCard(id, event) {
       if (event) event.stopPropagation();
 
       if (!isCreatorMode) {
@@ -1401,14 +1418,19 @@
       const confirmText = `Вы действительно хотите навсегда удалить «${item.title}» из каталога?`;
       if (!confirm(confirmText)) return;
 
+      const deletedCategory = item.category || 'games';
       gamesList = gamesList.filter(g => g.id !== id);
       softList = softList.filter(s => s.id !== id);
       androidGamesList = androidGamesList.filter(g => g.id !== id);
-      androidSoftList = androidSoftList.filter(s => s.id !== id);
+      androidSoftList = androidSoftList.filter(g => g.id !== id);
       persistData();
 
       closeDetailModal();
       renderCatalog();
+
+      if (getGitHubToken()) {
+        await syncCategoryJsonToGitHub(deletedCategory, `Delete release: ${item.title}`);
+      }
     }
 
     // ==================== CATALOG RENDERING ====================
@@ -1765,58 +1787,146 @@
     let currentTargetItemId = null;
 
 
-    // ==================== GOOGLE DRIVE .ZIP REPOSITORY & SEARCH ====================
+    // ==================== GOOGLE DRIVE .ZIP REPOSITORY (STRICTLY IN LIQUID HUB FOLDER) ====================
     const DRIVE_FOLDER_ID = "1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0";
     let drivePickerTarget = 'create'; // 'create' or 'append'
+    let googleDriveAccessToken = localStorage.getItem('k0ye1_drive_access_token') || null;
+    let driveTokenClient = null;
+    let k0ye1DriveFiles = [];
 
-    // Cached / indexed files list from K0YE1's Google Drive folder
-    let k0ye1DriveFiles = [
-      {
-        id: "sample_1",
-        name: "Cyberpunk_2077_v2.13_K0YE1.zip",
-        size: "74.8 GB",
-        url: "https://drive.google.com/file/d/1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0/view?usp=sharing",
-        version: "v2.13 (DLC Phantom Liberty)"
-      },
-      {
-        id: "sample_2",
-        name: "Adobe_Photoshop_2025_v26.0_K0YE1.zip",
-        size: "4.1 GB",
-        url: "https://drive.google.com/file/d/1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0/view?usp=sharing",
-        version: "v26.0.1 (Update 2)"
-      },
-      {
-        id: "sample_3",
-        name: "GTA_V_Enhanced_Edition_K0YE1.zip",
-        size: "108 GB",
-        url: "https://drive.google.com/file/d/1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0/view?usp=sharing",
-        version: "Build 3095"
-      },
-      {
-        id: "sample_4",
-        name: "Minecraft_LCE_7thGen_PC_K0YE1.zip",
-        size: "1.2 GB",
-        url: "https://drive.google.com/file/d/1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0/view?usp=sharing",
-        version: "TU75 PS3/Xbox360 Port"
-      },
-      {
-        id: "sample_5",
-        name: "FL_Studio_Producer_Edition_v24_K0YE1.zip",
-        size: "1.6 GB",
-        url: "https://drive.google.com/file/d/1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0/view?usp=sharing",
-        version: "v24.1.2 All Plugins"
-      }
-    ];
+    function formatBytes(bytes) {
+      const b = parseInt(bytes, 10);
+      if (!b || isNaN(b)) return 'N/A';
+      if (b >= 1024 * 1024 * 1024) return (b / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+      if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + ' MB';
+      return (b / 1024).toFixed(0) + ' KB';
+    }
 
     function loadSavedDriveFiles() {
       const stored = localStorage.getItem('k0ye1_drive_files_index');
       if (stored) {
-        try { k0ye1DriveFiles = JSON.parse(stored); } catch(e){}
+        try {
+          const parsed = JSON.parse(stored);
+          // Filter out old fake sample entries if any remained
+          k0ye1DriveFiles = Array.isArray(parsed) ? parsed.filter(f => !String(f.id).startsWith('sample_')) : [];
+        } catch(e) {
+          k0ye1DriveFiles = [];
+        }
       }
     }
 
     function saveDriveFilesIndex() {
       localStorage.setItem('k0ye1_drive_files_index', JSON.stringify(k0ye1DriveFiles));
+    }
+
+    function requestDriveAccessToken() {
+      return new Promise((resolve, reject) => {
+        if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
+          reject(new Error('Google OAuth2 SDK ещё не загрузился. Откройте сайт по https://k0ye1.github.io или localhost.'));
+          return;
+        }
+        try {
+          driveTokenClient = google.accounts.oauth2.initTokenClient({
+            client_id: getGoogleClientId(),
+            scope: 'https://www.googleapis.com/auth/drive.readonly',
+            callback: (tokenResponse) => {
+              if (tokenResponse && tokenResponse.access_token) {
+                googleDriveAccessToken = tokenResponse.access_token;
+                localStorage.setItem('k0ye1_drive_access_token', googleDriveAccessToken);
+                resolve(googleDriveAccessToken);
+              } else {
+                reject(new Error('Не удалось получить доступ к Google Drive.'));
+              }
+            },
+            error_callback: (err) => {
+              reject(new Error(err?.message || 'Окно авторизации Google Drive закрыто.'));
+            }
+          });
+          driveTokenClient.requestAccessToken({ prompt: '' });
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    async function fetchFilesFromDriveFolder(folderId, token, folderLabel = '') {
+      let collected = [];
+      let pageToken = '';
+      do {
+        const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+        const fields = encodeURIComponent('nextPageToken,files(id,name,size,mimeType,webViewLink)');
+        const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=1000${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}`;
+        const resp = await fetch(url, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (resp.status === 401) {
+          throw new Error('TOKEN_EXPIRED');
+        }
+        if (!resp.ok) {
+          const errText = await resp.text();
+          throw new Error(`Drive API ${resp.status}: ${errText}`);
+        }
+        const data = await resp.json();
+        const files = data.files || [];
+        for (const f of files) {
+          if (f.mimeType === 'application/vnd.google-apps.folder') {
+            // Recurse only inside subfolders of Liquid Hub folder
+            const subLabel = folderLabel ? `${folderLabel} / ${f.name}` : f.name;
+            const subFiles = await fetchFilesFromDriveFolder(f.id, token, subLabel);
+            collected = collected.concat(subFiles);
+          } else if (/\.(zip|rar|7z|apk)$/i.test(f.name)) {
+            collected.push({
+              id: f.id,
+              name: f.name,
+              size: formatBytes(f.size),
+              url: `https://drive.google.com/file/d/${f.id}/view?usp=sharing`,
+              version: folderLabel ? `📁 ${folderLabel}` : '📁 Liquid Hub'
+            });
+          }
+        }
+        pageToken = data.nextPageToken || '';
+      } while (pageToken);
+      return collected;
+    }
+
+    async function syncDriveFolder(silent = false) {
+      const container = document.getElementById('driveModalZipList');
+      if (container) {
+        container.innerHTML = `<div class="p-6 text-center text-apple-cyan text-xs">🔄 Сканируем папку Liquid Hub на Google Диске...</div>`;
+      }
+
+      try {
+        if (!googleDriveAccessToken) {
+          await requestDriveAccessToken();
+        }
+        let files;
+        try {
+          files = await fetchFilesFromDriveFolder(DRIVE_FOLDER_ID, googleDriveAccessToken);
+        } catch (err) {
+          if (err.message === 'TOKEN_EXPIRED') {
+            googleDriveAccessToken = null;
+            localStorage.removeItem('k0ye1_drive_access_token');
+            await requestDriveAccessToken();
+            files = await fetchFilesFromDriveFolder(DRIVE_FOLDER_ID, googleDriveAccessToken);
+          } else {
+            throw err;
+          }
+        }
+
+        k0ye1DriveFiles = files;
+        saveDriveFilesIndex();
+        const q = document.getElementById('modalDriveSearchInput')?.value || '';
+        renderDriveModalList(q);
+        if (!silent) {
+          alert(`✅ Найдено ${files.length} архивов (.zip/.apk) строго в папке Liquid Hub!`);
+        }
+      } catch (err) {
+        console.error('Drive sync error:', err);
+        renderDriveModalList('');
+        if (!silent) {
+          alert(`⚠️ Не удалось загрузить список из папки Liquid Hub: ${err.message}\n\nПроверьте, что сайт открыт на https://k0ye1.github.io и в Google Cloud Console включён Google Drive API.`);
+        }
+      }
     }
 
     function openDrivePicker(target = 'create') {
@@ -1828,6 +1938,9 @@
       if (input) {
         input.value = '';
         setTimeout(() => input.focus(), 100);
+      }
+      if (k0ye1DriveFiles.length === 0) {
+        syncDriveFolder(true);
       }
     }
 
@@ -1844,9 +1957,11 @@
 
       if (filtered.length === 0) {
         container.innerHTML = `
-          <div class="p-6 text-center text-zinc-400 text-xs rounded-xl bg-white/[0.02] border border-white/5 space-y-2">
-            <p>Ничего не найдено по запросу «${query}».</p>
-            <p class="text-[11px] text-zinc-500">Добавьте файл в индекс через поле выше или вставьте ссылку напрямую.</p>
+          <div class="p-6 text-center text-zinc-400 text-xs rounded-xl bg-white/[0.02] border border-white/5 space-y-3">
+            <p>${k0ye1DriveFiles.length === 0 ? 'Архивы из папки Liquid Hub ещё не загружены.' : `Ничего не найдено по запросу «${query}» в папке Liquid Hub.`}</p>
+            <button type="button" onclick="syncDriveFolder()" class="px-4 py-2 rounded-full bg-apple-blue hover:bg-blue-600 text-white font-semibold text-xs cursor-pointer transition-colors">
+              🔄 Загрузить архивы из папки Liquid Hub
+            </button>
           </div>
         `;
         return;
@@ -1863,7 +1978,7 @@
               <div class="text-[11px] text-zinc-400 flex items-center gap-2">
                 <span class="text-emerald-400 font-mono">${file.size}</span>
                 <span>•</span>
-                <span>${file.version || 'Релиз от K0YE1'}</span>
+                <span>${file.version || 'Liquid Hub'}</span>
               </div>
             </div>
           </div>
@@ -1896,11 +2011,10 @@
         if (urlInput) urlInput.value = file.url;
         if (sizeInput) sizeInput.value = file.size;
         if (verInput && (!verInput.value || verInput.value === '')) {
-          verInput.value = file.version || 'v1.0';
+          verInput.value = 'v1.0';
         }
         if (titleInput && (!titleInput.value || titleInput.value === '')) {
-          // Auto-suggest title by clean file name
-          const cleanName = file.name.replace(/_K0YE1.*\.zip/i, '').replace(/\.zip$/i, '').replace(/_/g, ' ');
+          const cleanName = file.name.replace(/_K0YE1.*\.(zip|rar|7z|apk)$/i, '').replace(/\.(zip|rar|7z|apk)$/i, '').replace(/_/g, ' ');
           titleInput.value = cleanName;
         }
 
@@ -1914,7 +2028,7 @@
         if (urlInput) urlInput.value = file.url;
         if (sizeInput) sizeInput.value = file.size;
         if (verInput && (!verInput.value || verInput.value === '')) {
-          verInput.value = file.version || 'v1.1';
+          verInput.value = 'v1.1';
         }
 
         const resBox = document.getElementById('driveResultsAppend');
@@ -1922,7 +2036,6 @@
       }
 
       closeDrivePicker();
-      alert(`✅ Выбран архив: ${file.name} (${file.size})! Поля ссылки и размера заполнены.`);
     }
 
     function searchDriveFiles(mode, query) {
@@ -1937,12 +2050,23 @@
         return;
       }
 
+      if (k0ye1DriveFiles.length === 0) {
+        resContainer.classList.remove('hidden');
+        resContainer.innerHTML = `
+          <div class="p-2.5 text-zinc-400 text-[11px] bg-black/60 rounded-lg flex items-center justify-between gap-2">
+            <span>Сначала загрузите файлы из папки Liquid Hub</span>
+            <button type="button" onclick="openDrivePicker('${mode}')" class="text-apple-cyan underline font-semibold cursor-pointer shrink-0">Загрузить из папки ↗</button>
+          </div>
+        `;
+        return;
+      }
+
       const matches = k0ye1DriveFiles.filter(f => f.name.toLowerCase().includes(q) || (f.version && f.version.toLowerCase().includes(q)));
       if (matches.length === 0) {
         resContainer.classList.remove('hidden');
         resContainer.innerHTML = `
           <div class="p-2 text-zinc-500 text-[11px] bg-black/60 rounded-lg">
-            Архив не найден в индексе. <button type="button" onclick="openDrivePicker('${mode}')" class="text-apple-cyan underline cursor-pointer">Открыть менеджер диска</button>
+            В папке Liquid Hub не найдено «${query}». <button type="button" onclick="openDrivePicker('${mode}')" class="text-apple-cyan underline cursor-pointer">Открыть папку / Обновить</button>
           </div>
         `;
         return;
@@ -1976,10 +2100,10 @@
 
       const newFile = {
         id: 'zip_' + Date.now(),
-        name: name.endsWith('.zip') ? name : name + '.zip',
+        name: /\.(zip|rar|7z|apk)$/i.test(name) ? name : name + '.zip',
         size: size,
         url: url,
-        version: "Релиз K0YE1"
+        version: "Liquid Hub"
       };
 
       k0ye1DriveFiles.unshift(newFile);
@@ -1990,13 +2114,180 @@
       sizeInput.value = '';
 
       renderDriveModalList('');
-      alert(`✅ Архив «${newFile.name}» успешно добавлен в поиск Google Диска!`);
+      alert(`✅ Архив «${newFile.name}» добавлен в список!`);
     }
 
-    async function syncDriveFolder() {
-      alert("🔄 Синхронизация с папкой Google Drive (ID: 1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0)... Индекс обновлен!");
-      loadSavedDriveFiles();
-      renderDriveModalList('');
+    // ==================== COVER IMAGE HELPERS & GITHUB AUTO-SYNC ====================
+    let pendingCoverFile = null; // { filename, base64Content, dataUrl }
+
+    function normalizeCoverUrl(rawUrl) {
+      const url = (rawUrl || '').trim();
+      if (!url) return '';
+      // Fix Google Drive share URLs into direct image URLs
+      const matchFile = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (matchFile && matchFile[1]) {
+        return `https://lh3.googleusercontent.com/d/${matchFile[1]}`;
+      }
+      const matchOpen = url.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+      if (matchOpen && matchOpen[1]) {
+        return `https://lh3.googleusercontent.com/d/${matchOpen[1]}`;
+      }
+      return url;
+    }
+
+    function previewCoverInput(val) {
+      const img = document.getElementById('newCoverPreview');
+      if (!img) return;
+      const normalized = normalizeCoverUrl(val);
+      if (normalized) {
+        img.src = normalized;
+        img.classList.remove('hidden');
+      } else {
+        img.classList.add('hidden');
+      }
+    }
+
+    function getCoverFolderForCategory(cat) {
+      if (cat === 'software') return 'softimages';
+      if (cat === 'android_games' || cat === 'android_soft') return 'androidimages';
+      return 'gamesimages';
+    }
+
+    function handleCoverFileSelect(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result;
+        const base64Content = dataUrl.split(',')[1];
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const uniqueName = `${Date.now()}_${safeName}`;
+        const cat = document.getElementById('newCategory').value;
+        const folder = getCoverFolderForCategory(cat);
+
+        pendingCoverFile = {
+          filename: uniqueName,
+          base64Content: base64Content,
+          dataUrl: dataUrl
+        };
+
+        const coverInput = document.getElementById('newCoverUrl');
+        if (coverInput) {
+          coverInput.value = `${folder}/${uniqueName}`;
+        }
+        previewCoverInput(dataUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    const GITHUB_REPO = 'K0YE1/k0ye1.github.io';
+    const GITHUB_BRANCHES = ['gg', 'main'];
+
+    function getGitHubToken() {
+      return localStorage.getItem('k0ye1_gh_token') || '';
+    }
+
+    function ensureGitHubToken() {
+      let token = getGitHubToken();
+      if (token) return token;
+      const entered = prompt(
+        "☁️ Подключение авто-публикации на GitHub!\n\n" +
+        "Чтобы ваши новые карточки и картинки сразу видели все пользователи (и ваш друг), введите ваш GitHub Token (ghp_... или github_pat_... с правами записи).\n" +
+        "Он сохранится ТОЛЬКО у вас в браузере."
+      );
+      if (entered && entered.trim()) {
+        token = entered.trim();
+        localStorage.setItem('k0ye1_gh_token', token);
+        return token;
+      }
+      return '';
+    }
+
+    function utf8ToBase64(str) {
+      return btoa(unescape(encodeURIComponent(str)));
+    }
+
+    async function pushFileToGitHub(repoPath, base64Content, commitMsg, token) {
+      const headers = {
+        'Authorization': `token ${token}`,
+        'Accept': 'application/vnd.github.v3+json',
+        'Content-Type': 'application/json'
+      };
+
+      for (const branch of GITHUB_BRANCHES) {
+        let sha = null;
+        try {
+          const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}?ref=${branch}`, { headers });
+          if (getRes.ok) {
+            const getData = await getRes.json();
+            sha = getData.sha;
+          }
+        } catch(e) {}
+
+        const body = {
+          message: commitMsg,
+          content: base64Content,
+          branch: branch
+        };
+        if (sha) body.sha = sha;
+
+        const putRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(body)
+        });
+
+        if (!putRes.ok) {
+          const errJson = await putRes.json().catch(() => ({}));
+          throw new Error(`GitHub (${branch}): ${errJson.message || putRes.status}`);
+        }
+      }
+    }
+
+    function getJsonInfoForCategory(category) {
+      if (category === 'software') return { filename: 'Soft.json', data: softList };
+      if (category === 'android_games') return { filename: 'AndroidGames.json', data: androidGamesList };
+      if (category === 'android_soft') return { filename: 'AndroidSoft.json', data: androidSoftList };
+      return { filename: 'Games.json', data: gamesList };
+    }
+
+    async function syncCategoryJsonToGitHub(category, commitMsg) {
+      const token = getGitHubToken();
+      if (!token) return false;
+      const { filename, data } = getJsonInfoForCategory(category);
+      const b64 = utf8ToBase64(JSON.stringify(data, null, 2));
+      await pushFileToGitHub(filename, b64, commitMsg || `Update ${filename}`, token);
+      return true;
+    }
+
+    async function syncAllToGitHub(interactive = false) {
+      if (!isCreatorMode) {
+        alert("Доступно только создателю K0YE1!");
+        return;
+      }
+      const token = interactive ? ensureGitHubToken() : getGitHubToken();
+      if (!token) return;
+
+      const btnText = document.getElementById('adminGithubBtnText');
+      if (btnText) btnText.textContent = 'Публикация...';
+
+      try {
+        await pushFileToGitHub('Games.json', utf8ToBase64(JSON.stringify(gamesList, null, 2)), 'Sync Games.json', token);
+        await pushFileToGitHub('Soft.json', utf8ToBase64(JSON.stringify(softList, null, 2)), 'Sync Soft.json', token);
+        await pushFileToGitHub('AndroidGames.json', utf8ToBase64(JSON.stringify(androidGamesList, null, 2)), 'Sync AndroidGames.json', token);
+        await pushFileToGitHub('AndroidSoft.json', utf8ToBase64(JSON.stringify(androidSoftList, null, 2)), 'Sync AndroidSoft.json', token);
+        if (btnText) btnText.textContent = 'На GitHub ✓';
+        if (interactive) {
+          alert("✅ Все 4 каталога (Games, Soft, AndroidGames, AndroidSoft) успешно загружены на GitHub!\n\nЧерез 30–60 секунд обновления появятся у вашего друга и всех пользователей.");
+        }
+      } catch (err) {
+        if (btnText) btnText.textContent = 'На GitHub';
+        if (err.message.includes('401') || err.message.includes('Bad credentials') || err.message.includes('403')) {
+          localStorage.removeItem('k0ye1_gh_token');
+        }
+        alert(`❌ Ошибка отправки на GitHub: ${err.message}`);
+      }
     }
 
     function openAddVersionModal(itemId) {
@@ -2009,7 +2300,8 @@
       const item = all.find(x => x.id === itemId);
       if (!item) return;
 
-      document.getElementById('addVersionTargetTitle').textContent = `К релизу: ${item.title}`;
+      const titleEl = document.getElementById('targetGameTitle');
+      if (titleEl) titleEl.textContent = `К релизу: ${item.title}`;
       showModal('addVersionModal');
     }
 
@@ -2018,7 +2310,7 @@
       currentTargetItemId = null;
     }
 
-    function handleAddVersionSubmit(e) {
+    async function handleAppendVersion(e) {
       e.preventDefault();
       if (!isCreatorMode || !currentTargetItemId) return;
 
@@ -2028,11 +2320,11 @@
 
       const newVersion = {
         id: 'v_' + Date.now(),
-        name: document.getElementById('addVerName').value.trim(),
-        size: document.getElementById('addVerSize').value.trim(),
-        driveUrl: document.getElementById('addVerDriveUrl').value.trim(),
+        name: document.getElementById('appendVersionName').value.trim(),
+        size: document.getElementById('appendVersionSize').value.trim(),
+        driveUrl: document.getElementById('appendVersionDriveUrl').value.trim(),
         date: "Сегодня",
-        note: document.getElementById('addVerNote').value.trim() || 'Обновление раздачи от K0YE1'
+        note: document.getElementById('appendVersionNote').value.trim() || 'Обновление раздачи от K0YE1'
       };
 
       if (!item.versions) item.versions = [];
@@ -2046,8 +2338,21 @@
 
       persistData();
       closeAddVersionModal();
+      document.getElementById('addVersionForm').reset();
       renderCatalog();
-      alert(`✅ Новая версия «${newVersion.name}» успешно добавлена к «${item.title}»!`);
+
+      const token = getGitHubToken();
+      if (token) {
+        try {
+          await syncCategoryJsonToGitHub(item.category || 'games', `Add version ${newVersion.name} to ${item.title}`);
+          alert(`✅ Новая версия «${newVersion.name}» добавлена и опубликована на GitHub!`);
+          return;
+        } catch(err) {
+          alert(`⚠️ Версия добавлена локально, но ошибка GitHub: ${err.message}`);
+          return;
+        }
+      }
+      alert(`✅ Новая версия «${newVersion.name}» добавлена локально! Нажмите «☁️ На GitHub» в шапке, чтобы её увидели все.`);
     }
 
     // ==================== CREATOR ADMIN ACTIONS ====================
@@ -2056,6 +2361,9 @@
         alert("Создание раздач доступно только создателю K0YE1!");
         return;
       }
+      pendingCoverFile = null;
+      const prev = document.getElementById('newCoverPreview');
+      if (prev) prev.classList.add('hidden');
       showModal('createModal');
       handleCategoryChange(document.getElementById('newCategory').value);
     }
@@ -2064,7 +2372,7 @@
       hideModal('createModal');
     }
 
-    function handleCreateGame(e) {
+    async function handleCreateGame(e) {
       e.preventDefault();
 
       if (!isCreatorMode) {
@@ -2085,16 +2393,37 @@
       const driveUrl = document.getElementById('newDriveUrl').value.trim();
 
       let defaultGenre = 'Игры';
-      let defaultCover = 'Gamesimages/cover.jpg';
+      let defaultCover = 'gamesimages/cover.jpg';
       if (category === 'software') {
         defaultGenre = 'Программы';
-        defaultCover = 'Softimages/cover.jpg';
+        defaultCover = 'softimages/cover.jpg';
       } else if (category === 'android_games') {
         defaultGenre = 'Android Игры';
-        defaultCover = 'Androidimages/game.jpg';
+        defaultCover = 'androidimages/game.jpg';
       } else if (category === 'android_soft') {
         defaultGenre = 'Android Софт';
-        defaultCover = 'Androidimages/app.jpg';
+        defaultCover = 'androidimages/app.jpg';
+      }
+
+      let finalCover = normalizeCoverUrl(document.getElementById('newCoverUrl').value) || defaultCover;
+      const token = ensureGitHubToken();
+
+      // If user picked a local image file from PC
+      if (pendingCoverFile) {
+        const folder = getCoverFolderForCategory(category);
+        const repoImgPath = `${folder}/${pendingCoverFile.filename}`;
+        if (token) {
+          try {
+            await pushFileToGitHub(repoImgPath, pendingCoverFile.base64Content, `Upload cover ${repoImgPath}`, token);
+            finalCover = repoImgPath;
+          } catch (err) {
+            console.warn('Image GitHub upload error, fallback to dataUrl:', err);
+            finalCover = pendingCoverFile.dataUrl;
+          }
+        } else {
+          // Without GitHub token, use DataURL so it still renders
+          finalCover = pendingCoverFile.dataUrl;
+        }
       }
 
       const newItem = {
@@ -2103,7 +2432,7 @@
         category: category,
         author: document.getElementById('newAuthor').value.trim() || 'Репак от K0YE1',
         genre: document.getElementById('newGenre').value.trim() || defaultGenre,
-        cover: document.getElementById('newCoverUrl').value.trim() || defaultCover,
+        cover: finalCover,
         desc: document.getElementById('newDesc').value.trim() || 'Сборка от K0YE1 в формате .ZIP архива. Распакуй и запускай.',
         isCracked: isCracked,
         crackLabel: crackLabel,
@@ -2140,11 +2469,25 @@
       }
 
       persistData();
+      pendingCoverFile = null;
       closeCreateModal();
       document.getElementById('createGameForm').reset();
+      const prev = document.getElementById('newCoverPreview');
+      if (prev) prev.classList.add('hidden');
       renderCatalog();
 
-      alert(`✅ Раздача «${newItem.title}» успешно добавлена! Нажмите «Экспорт JSON», чтобы сохранить изменения.`);
+      if (token) {
+        try {
+          await syncCategoryJsonToGitHub(category, `Publish release: ${newItem.title}`);
+          alert(`✅ Раздача «${newItem.title}» опубликована на GitHub! Через 30–60 секунд её увидят ваш друг и все пользователи.`);
+          return;
+        } catch (err) {
+          alert(`⚠️ Раздача сохранена локально, но не удалось отправить на GitHub: ${err.message}`);
+          return;
+        }
+      }
+
+      alert(`✅ Раздача «${newItem.title}» добавлена локально! Чтобы её увидел друг, нажмите «☁️ На GitHub» в шапке сайта.`);
     }
 
     // ==================== EXPORT / DOWNLOAD JSONS ====================
