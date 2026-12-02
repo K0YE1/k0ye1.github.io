@@ -547,9 +547,25 @@
         <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
           <div class="flex items-center justify-between">
             <div class="text-sm font-semibold text-white">📦 Файл релиза (.ZIP / .APK):</div>
-            <a href="https://drive.google.com/drive/folders/1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0" target="_blank" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-apple-cyan text-xs font-medium transition-colors">
-              📁 Открыть папку Liquid Hub ↗
+            <a href="https://drive.google.com/drive/folders/1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0" target="_blank" class="text-apple-cyan hover:underline text-xs font-medium">
+              📁 Папка Liquid Hub ↗
             </a>
+          </div>
+
+          <!-- Auto-synced Drive Search (no popups, uses Liquid Hub folder directly) -->
+          <div class="space-y-1.5">
+            <div class="relative">
+              <input 
+                id="driveSearchInputCreate" 
+                type="text" 
+                oninput="searchLiquidHubFolder(this.value)"
+                onfocus="searchLiquidHubFolder(this.value)"
+                placeholder="🔍 Поиск .zip в папке Liquid Hub по названию..." 
+                class="w-full pl-8 pr-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white text-xs placeholder-zinc-500 focus:outline-none focus:border-apple-blue"
+              >
+              <svg class="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            </div>
+            <div id="driveResultsCreate" class="hidden space-y-1 max-h-40 overflow-y-auto pr-1"></div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1756,10 +1772,9 @@
 
     // ==================== GOOGLE DRIVE .ZIP REPOSITORY (STRICTLY IN LIQUID HUB FOLDER) ====================
     const DRIVE_FOLDER_ID = "1UFYxe5co2p7wynmUCBoNYvyPIz11uMr0";
-    let drivePickerTarget = 'create'; // 'create' or 'append'
-    let googleDriveAccessToken = localStorage.getItem('k0ye1_drive_access_token') || null;
-    let driveTokenClient = null;
+    const DRIVE_API_KEY = "AIzaSyAEERmuir2gr6BZ0pqLL8bEjVPl74vH6Lw";
     let k0ye1DriveFiles = [];
+    let driveSyncLoaded = false;
 
     function formatBytes(bytes) {
       const b = parseInt(bytes, 10);
@@ -1769,89 +1784,21 @@
       return (b / 1024).toFixed(0) + ' KB';
     }
 
-    function loadSavedDriveFiles() {
-      const stored = localStorage.getItem('k0ye1_drive_files_index');
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          // Filter out old fake sample entries if any remained
-          k0ye1DriveFiles = Array.isArray(parsed) ? parsed.filter(f => !String(f.id).startsWith('sample_')) : [];
-        } catch(e) {
-          k0ye1DriveFiles = [];
-        }
-      }
-    }
-
-    function saveDriveFilesIndex() {
-      localStorage.setItem('k0ye1_drive_files_index', JSON.stringify(k0ye1DriveFiles));
-    }
-
-    function requestDriveAccessToken() {
-      return new Promise((resolve, reject) => {
-        if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
-          reject(new Error('Google OAuth2 SDK ещё не загрузился. Откройте сайт по https://k0ye1.github.io или localhost.'));
-          return;
-        }
-        try {
-          driveTokenClient = google.accounts.oauth2.initTokenClient({
-            client_id: getGoogleClientId(),
-            scope: 'https://www.googleapis.com/auth/drive.readonly',
-            callback: (tokenResponse) => {
-              if (tokenResponse && tokenResponse.access_token) {
-                googleDriveAccessToken = tokenResponse.access_token;
-                localStorage.setItem('k0ye1_drive_access_token', googleDriveAccessToken);
-                resolve(googleDriveAccessToken);
-              } else {
-                reject(new Error('Не удалось получить доступ к Google Drive.'));
-              }
-            },
-            error_callback: (err) => {
-              reject(new Error(err?.message || 'Окно авторизации Google Drive закрыто.'));
-            }
-          });
-          driveTokenClient.requestAccessToken({ prompt: '' });
-        } catch (err) {
-          reject(err);
-        }
-      });
-    }
-
-    function saveDriveApiKey() {
-      const input = document.getElementById('driveApiKeyInput');
-      const key = input ? input.value.trim() : '';
-      if (!key) {
-        localStorage.removeItem('k0ye1_drive_api_key');
-        alert('API Key удалён.');
-        return;
-      }
-      localStorage.setItem('k0ye1_drive_api_key', key);
-      syncDriveFolder(false);
-    }
-
-    async function fetchFilesFromDriveFolder(folderId, auth, folderLabel = '') {
+    async function fetchLiquidHubFiles(folderId = DRIVE_FOLDER_ID, folderLabel = '') {
       let collected = [];
       let pageToken = '';
       do {
         const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
-        const fields = encodeURIComponent('nextPageToken,files(id,name,size,mimeType,webViewLink)');
-        const keyParam = auth.apiKey ? `&key=${encodeURIComponent(auth.apiKey)}` : '';
-        const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=1000${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}${keyParam}`;
-        const fetchOpts = auth.token ? { headers: { 'Authorization': `Bearer ${auth.token}` } } : {};
-        const resp = await fetch(url, fetchOpts);
-        if (resp.status === 401) {
-          throw new Error('TOKEN_EXPIRED');
-        }
-        if (!resp.ok) {
-          const errText = await resp.text();
-          throw new Error(`Drive API ${resp.status}: ${errText}`);
-        }
+        const fields = encodeURIComponent('nextPageToken,files(id,name,size,mimeType)');
+        const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=1000${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}&key=${encodeURIComponent(DRIVE_API_KEY)}`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`Drive API ${resp.status}`);
         const data = await resp.json();
         const files = data.files || [];
         for (const f of files) {
           if (f.mimeType === 'application/vnd.google-apps.folder') {
-            // Recurse only inside subfolders of Liquid Hub folder
             const subLabel = folderLabel ? `${folderLabel} / ${f.name}` : f.name;
-            const subFiles = await fetchFilesFromDriveFolder(f.id, auth, subLabel);
+            const subFiles = await fetchLiquidHubFiles(f.id, subLabel);
             collected = collected.concat(subFiles);
           } else if (/\.(zip|rar|7z|apk)$/i.test(f.name)) {
             collected.push({
@@ -1859,7 +1806,7 @@
               name: f.name,
               size: formatBytes(f.size),
               url: `https://drive.google.com/file/d/${f.id}/view?usp=sharing`,
-              version: folderLabel ? `📁 ${folderLabel}` : '📁 Liquid Hub'
+              version: folderLabel || 'Liquid Hub'
             });
           }
         }
@@ -1868,240 +1815,73 @@
       return collected;
     }
 
-    async function syncDriveFolder(silent = false) {
-      const container = document.getElementById('driveModalZipList');
-      if (container) {
-        container.innerHTML = `<div class="p-6 text-center text-apple-cyan text-xs">🔄 Сканируем папку Liquid Hub на Google Диске...</div>`;
-      }
-
-      const apiKey = localStorage.getItem('k0ye1_drive_api_key') || '';
-      const keyInput = document.getElementById('driveApiKeyInput');
-      if (keyInput && apiKey) keyInput.value = apiKey;
-
+    async function loadLiquidHubSilently() {
       try {
-        let files;
-        if (apiKey) {
-          files = await fetchFilesFromDriveFolder(DRIVE_FOLDER_ID, { apiKey });
-        } else {
-          if (!googleDriveAccessToken) {
-            await requestDriveAccessToken();
-          }
-          try {
-            files = await fetchFilesFromDriveFolder(DRIVE_FOLDER_ID, { token: googleDriveAccessToken });
-          } catch (err) {
-            if (err.message === 'TOKEN_EXPIRED') {
-              googleDriveAccessToken = null;
-              localStorage.removeItem('k0ye1_drive_access_token');
-              await requestDriveAccessToken();
-              files = await fetchFilesFromDriveFolder(DRIVE_FOLDER_ID, { token: googleDriveAccessToken });
-            } else {
-              throw err;
-            }
-          }
-        }
-
-        k0ye1DriveFiles = files;
-        saveDriveFilesIndex();
-        const q = document.getElementById('modalDriveSearchInput')?.value || '';
-        renderDriveModalList(q);
-        if (!silent) {
-          alert(`✅ Найдено ${files.length} архивов (.zip/.apk) строго в папке Liquid Hub!`);
-        }
-      } catch (err) {
-        console.error('Drive sync error:', err);
-        renderDriveModalList('');
-        if (!silent) {
-          alert(`⚠️ Не удалось загрузить список из папки Liquid Hub: ${err.message}\n\nЧтобы не было бета-теста Google: вставьте ваш API Key (вкладка 🔑 API Key выше) и откройте папку по ссылке для чтения, либо нажмите Publish App в Google Cloud Console.`);
-        }
+        k0ye1DriveFiles = await fetchLiquidHubFiles(DRIVE_FOLDER_ID);
+        driveSyncLoaded = true;
+        const inp = document.getElementById('driveSearchInputCreate');
+        if (inp && inp.value.trim()) searchLiquidHubFolder(inp.value);
+      } catch (e) {
+        console.warn('Liquid Hub Drive API notice:', e);
       }
     }
 
-    function openDrivePicker(target = 'create') {
-      drivePickerTarget = target;
-      loadSavedDriveFiles();
-      showModal('drivePickerModal');
-      renderDriveModalList('');
-      const input = document.getElementById('modalDriveSearchInput');
-      if (input) {
-        input.value = '';
-        setTimeout(() => input.focus(), 100);
-      }
-      if (k0ye1DriveFiles.length === 0) {
-        syncDriveFolder(true);
-      }
-    }
-
-    function closeDrivePicker() {
-      hideModal('drivePickerModal');
-    }
-
-    function renderDriveModalList(query = '') {
-      const container = document.getElementById('driveModalZipList');
-      if (!container) return;
-
-      const q = query.toLowerCase().trim();
-      const filtered = k0ye1DriveFiles.filter(f => f.name.toLowerCase().includes(q) || (f.version && f.version.toLowerCase().includes(q)));
-
-      if (filtered.length === 0) {
-        container.innerHTML = `
-          <div class="p-6 text-center text-zinc-400 text-xs rounded-xl bg-white/[0.02] border border-white/5 space-y-3">
-            <p>${k0ye1DriveFiles.length === 0 ? 'Архивы из папки Liquid Hub ещё не загружены.' : `Ничего не найдено по запросу «${query}» в папке Liquid Hub.`}</p>
-            <button type="button" onclick="syncDriveFolder()" class="px-4 py-2 rounded-full bg-apple-blue hover:bg-blue-600 text-white font-semibold text-xs cursor-pointer transition-colors">
-              🔄 Загрузить архивы из папки Liquid Hub
-            </button>
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = filtered.map(file => `
-        <div class="p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 flex items-center justify-between gap-3 text-xs transition-colors">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-8 h-8 rounded-lg bg-apple-blue/20 flex items-center justify-center text-apple-cyan shrink-0">
-              📦
-            </div>
-            <div class="truncate">
-              <div class="font-mono font-semibold text-white truncate" title="${file.name}">${file.name}</div>
-              <div class="text-[11px] text-zinc-400 flex items-center gap-2">
-                <span class="text-emerald-400 font-mono">${file.size}</span>
-                <span>•</span>
-                <span>${file.version || 'Liquid Hub'}</span>
-              </div>
-            </div>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <a href="${file.url}" target="_blank" title="Открыть в Google Диске" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white transition-colors">
-              ↗
-            </a>
-            <button 
-              type="button" 
-              onclick="selectDriveFile('${file.id}')" 
-              class="px-3.5 py-1.5 rounded-full bg-apple-blue hover:bg-blue-600 text-white font-semibold text-xs shadow-md shadow-apple-blue/25 cursor-pointer transition-colors"
-            >
-              Выбрать архив
-            </button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function selectDriveFile(fileId) {
+    function pickLiquidHubFile(fileId) {
       const file = k0ye1DriveFiles.find(f => f.id === fileId);
       if (!file) return;
+      const urlInput = document.getElementById('newDriveUrl');
+      const sizeInput = document.getElementById('newSize');
+      const verInput = document.getElementById('newVersion');
+      const titleInput = document.getElementById('newTitle');
 
-      if (drivePickerTarget === 'create') {
-        const urlInput = document.getElementById('newDriveUrl');
-        const sizeInput = document.getElementById('newSize');
-        const verInput = document.getElementById('newVersion');
-        const titleInput = document.getElementById('newTitle');
-
-        if (urlInput) urlInput.value = file.url;
-        if (sizeInput) sizeInput.value = file.size;
-        if (verInput && (!verInput.value || verInput.value === '')) {
-          verInput.value = 'v1.0';
-        }
-        if (titleInput && (!titleInput.value || titleInput.value === '')) {
-          const cleanName = file.name.replace(/_K0YE1.*\.(zip|rar|7z|apk)$/i, '').replace(/\.(zip|rar|7z|apk)$/i, '').replace(/_/g, ' ');
-          titleInput.value = cleanName;
-        }
-
-        const resBox = document.getElementById('driveResultsCreate');
-        if (resBox) resBox.classList.add('hidden');
-      } else {
-        const urlInput = document.getElementById('appendVersionDriveUrl');
-        const sizeInput = document.getElementById('appendVersionSize');
-        const verInput = document.getElementById('appendVersionName');
-
-        if (urlInput) urlInput.value = file.url;
-        if (sizeInput) sizeInput.value = file.size;
-        if (verInput && (!verInput.value || verInput.value === '')) {
-          verInput.value = 'v1.1';
-        }
-
-        const resBox = document.getElementById('driveResultsAppend');
-        if (resBox) resBox.classList.add('hidden');
+      if (urlInput) urlInput.value = file.url;
+      if (sizeInput) sizeInput.value = file.size;
+      if (verInput && !verInput.value.trim()) verInput.value = 'v1.0';
+      if (titleInput && !titleInput.value.trim()) {
+        titleInput.value = file.name.replace(/_K0YE1.*\.(zip|rar|7z|apk)$/i, '').replace(/\.(zip|rar|7z|apk)$/i, '').replace(/_/g, ' ');
       }
-
-      closeDrivePicker();
+      const resBox = document.getElementById('driveResultsCreate');
+      if (resBox) resBox.classList.add('hidden');
     }
 
-    function searchDriveFiles(mode, query) {
-      loadSavedDriveFiles();
-      const q = query.toLowerCase().trim();
-      const resContainer = document.getElementById(mode === 'create' ? 'driveResultsCreate' : 'driveResultsAppend');
-      if (!resContainer) return;
+    function searchLiquidHubFolder(query = '') {
+      const resBox = document.getElementById('driveResultsCreate');
+      if (!resBox) return;
 
-      if (!q) {
-        resContainer.classList.add('hidden');
-        resContainer.innerHTML = '';
+      const q = (query || '').toLowerCase().trim();
+      if (!driveSyncLoaded && k0ye1DriveFiles.length === 0) {
+        resBox.classList.remove('hidden');
+        resBox.innerHTML = `<div class="p-2 text-zinc-400 text-[11px]">🔄 Загружаем файлы из папки Liquid Hub...</div>`;
+        loadLiquidHubSilently().then(() => searchLiquidHubFolder(query));
         return;
       }
 
       if (k0ye1DriveFiles.length === 0) {
-        resContainer.classList.remove('hidden');
-        resContainer.innerHTML = `
-          <div class="p-2.5 text-zinc-400 text-[11px] bg-black/60 rounded-lg flex items-center justify-between gap-2">
-            <span>Сначала загрузите файлы из папки Liquid Hub</span>
-            <button type="button" onclick="openDrivePicker('${mode}')" class="text-apple-cyan underline font-semibold cursor-pointer shrink-0">Загрузить из папки ↗</button>
-          </div>
-        `;
+        resBox.classList.remove('hidden');
+        resBox.innerHTML = `<div class="p-2 text-zinc-400 text-[11px] bg-black/50 rounded-lg">Папка Liquid Hub пока закрыта или пуста. Откройте доступ к папке по ссылке (Читатель) на Google Диске — либо просто вставьте ссылку на файл ниже.</div>`;
         return;
       }
 
-      const matches = k0ye1DriveFiles.filter(f => f.name.toLowerCase().includes(q) || (f.version && f.version.toLowerCase().includes(q)));
+      const matches = q
+        ? k0ye1DriveFiles.filter(f => f.name.toLowerCase().includes(q) || f.version.toLowerCase().includes(q))
+        : k0ye1DriveFiles.slice(0, 10);
+
       if (matches.length === 0) {
-        resContainer.classList.remove('hidden');
-        resContainer.innerHTML = `
-          <div class="p-2 text-zinc-500 text-[11px] bg-black/60 rounded-lg">
-            В папке Liquid Hub не найдено «${query}». <button type="button" onclick="openDrivePicker('${mode}')" class="text-apple-cyan underline cursor-pointer">Открыть папку / Обновить</button>
-          </div>
-        `;
+        resBox.classList.remove('hidden');
+        resBox.innerHTML = `<div class="p-2 text-zinc-500 text-[11px]">В папке Liquid Hub ничего не найдено по запросу «${query}».</div>`;
         return;
       }
 
-      resContainer.classList.remove('hidden');
-      resContainer.innerHTML = matches.map(file => `
-        <div onclick="drivePickerTarget='${mode}'; selectDriveFile('${file.id}')" class="p-2 rounded-lg bg-black/60 hover:bg-apple-blue/20 border border-white/10 flex items-center justify-between cursor-pointer text-xs">
+      resBox.classList.remove('hidden');
+      resBox.innerHTML = matches.map(file => `
+        <div onclick="pickLiquidHubFile('${file.id}')" class="p-2 rounded-lg bg-black/60 hover:bg-apple-blue/25 border border-white/10 flex items-center justify-between cursor-pointer text-xs transition-colors">
           <div class="truncate pr-2">
             <span class="font-mono text-white">${file.name}</span>
-            <span class="text-[10px] text-zinc-400 ml-1.5">(${file.size})</span>
+            <span class="text-[10px] text-emerald-400 ml-1.5">(${file.size})</span>
           </div>
           <span class="text-apple-cyan text-[11px] font-semibold shrink-0">Выбрать ↵</span>
         </div>
       `).join('');
-    }
-
-    function addManualZipToDriveIndex() {
-      const nameInput = document.getElementById('quickZipName');
-      const urlInput = document.getElementById('quickZipUrl');
-      const sizeInput = document.getElementById('quickZipSize');
-
-      const name = nameInput ? nameInput.value.trim() : '';
-      const url = urlInput ? urlInput.value.trim() : '';
-      const size = sizeInput ? sizeInput.value.trim() : '1.0 GB';
-
-      if (!name || !url) {
-        alert("Пожалуйста, укажите имя архива и ссылку Google Drive!");
-        return;
-      }
-
-      const newFile = {
-        id: 'zip_' + Date.now(),
-        name: /\.(zip|rar|7z|apk)$/i.test(name) ? name : name + '.zip',
-        size: size,
-        url: url,
-        version: "Liquid Hub"
-      };
-
-      k0ye1DriveFiles.unshift(newFile);
-      saveDriveFilesIndex();
-
-      nameInput.value = '';
-      urlInput.value = '';
-      sizeInput.value = '';
-
-      renderDriveModalList('');
-      alert(`✅ Архив «${newFile.name}» добавлен в список!`);
     }
 
     // ==================== COVER IMAGE HELPERS & GITHUB AUTO-SYNC ====================
@@ -2376,6 +2156,7 @@
       if (prev) prev.classList.add('hidden');
       showModal('createModal');
       handleCategoryChange(document.getElementById('newCategory').value);
+      loadLiquidHubSilently();
     }
 
     function closeCreateModal() {
