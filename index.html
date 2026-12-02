@@ -806,18 +806,31 @@
         </a>
       </div>
 
-      <!-- Quick Add New Zip to Index -->
-      <details class="text-xs bg-white/[0.02] border border-white/5 rounded-xl p-2.5">
-        <summary class="font-medium text-apple-cyan cursor-pointer hover:underline">+ Добавить новый .ZIP в индекс поиска вручную</summary>
-        <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <input id="quickZipName" type="text" placeholder="Имя архива (например: GTA_V_K0YE1.zip)" class="sm:col-span-1 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white text-xs">
-          <input id="quickZipUrl" type="url" placeholder="Ссылка на файл Drive" class="sm:col-span-1 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white text-xs">
-          <div class="flex gap-1.5">
-            <input id="quickZipSize" type="text" placeholder="Размер (напр. 65 GB)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white text-xs">
-            <button type="button" onclick="addManualZipToDriveIndex()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-xs cursor-pointer">Добавить</button>
+      <!-- Quick Add New Zip to Index & API Key -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <details class="text-xs bg-white/[0.02] border border-white/5 rounded-xl p-2.5">
+          <summary class="font-medium text-apple-cyan cursor-pointer hover:underline">+ Добавить .ZIP вручную</summary>
+          <div class="mt-2 space-y-2">
+            <input id="quickZipName" type="text" placeholder="Имя (напр: GTA_V.zip)" class="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white text-xs">
+            <input id="quickZipUrl" type="url" placeholder="Ссылка на файл Drive" class="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white text-xs">
+            <div class="flex gap-1.5">
+              <input id="quickZipSize" type="text" placeholder="Размер (65 GB)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white text-xs">
+              <button type="button" onclick="addManualZipToDriveIndex()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-xs cursor-pointer">Добавить</button>
+            </div>
           </div>
-        </div>
-      </details>
+        </details>
+
+        <details class="text-xs bg-white/[0.02] border border-white/5 rounded-xl p-2.5">
+          <summary class="font-medium text-emerald-400 cursor-pointer hover:underline">🔑 API Key (без бета-теста Google)</summary>
+          <div class="mt-2 space-y-2">
+            <p class="text-[11px] text-zinc-400">Вставьте API Key из Google Cloud (откройте папку по ссылке для чтения):</p>
+            <div class="flex gap-1.5">
+              <input id="driveApiKeyInput" type="password" placeholder="AIzaSy..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white text-xs">
+              <button type="button" onclick="saveDriveApiKey()" class="px-3 py-1.5 rounded-lg bg-apple-blue hover:bg-blue-600 text-white font-semibold text-xs cursor-pointer">Сохранить</button>
+            </div>
+          </div>
+        </details>
+      </div>
 
       <!-- Zip List Container -->
       <div id="driveModalZipList" class="space-y-2 max-h-72 overflow-y-auto pr-1">
@@ -1845,16 +1858,28 @@
       });
     }
 
-    async function fetchFilesFromDriveFolder(folderId, token, folderLabel = '') {
+    function saveDriveApiKey() {
+      const input = document.getElementById('driveApiKeyInput');
+      const key = input ? input.value.trim() : '';
+      if (!key) {
+        localStorage.removeItem('k0ye1_drive_api_key');
+        alert('API Key удалён.');
+        return;
+      }
+      localStorage.setItem('k0ye1_drive_api_key', key);
+      syncDriveFolder(false);
+    }
+
+    async function fetchFilesFromDriveFolder(folderId, auth, folderLabel = '') {
       let collected = [];
       let pageToken = '';
       do {
         const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
         const fields = encodeURIComponent('nextPageToken,files(id,name,size,mimeType,webViewLink)');
-        const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=1000${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}`;
-        const resp = await fetch(url, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        const keyParam = auth.apiKey ? `&key=${encodeURIComponent(auth.apiKey)}` : '';
+        const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=1000${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}${keyParam}`;
+        const fetchOpts = auth.token ? { headers: { 'Authorization': `Bearer ${auth.token}` } } : {};
+        const resp = await fetch(url, fetchOpts);
         if (resp.status === 401) {
           throw new Error('TOKEN_EXPIRED');
         }
@@ -1868,7 +1893,7 @@
           if (f.mimeType === 'application/vnd.google-apps.folder') {
             // Recurse only inside subfolders of Liquid Hub folder
             const subLabel = folderLabel ? `${folderLabel} / ${f.name}` : f.name;
-            const subFiles = await fetchFilesFromDriveFolder(f.id, token, subLabel);
+            const subFiles = await fetchFilesFromDriveFolder(f.id, auth, subLabel);
             collected = collected.concat(subFiles);
           } else if (/\.(zip|rar|7z|apk)$/i.test(f.name)) {
             collected.push({
@@ -1891,21 +1916,29 @@
         container.innerHTML = `<div class="p-6 text-center text-apple-cyan text-xs">🔄 Сканируем папку Liquid Hub на Google Диске...</div>`;
       }
 
+      const apiKey = localStorage.getItem('k0ye1_drive_api_key') || '';
+      const keyInput = document.getElementById('driveApiKeyInput');
+      if (keyInput && apiKey) keyInput.value = apiKey;
+
       try {
-        if (!googleDriveAccessToken) {
-          await requestDriveAccessToken();
-        }
         let files;
-        try {
-          files = await fetchFilesFromDriveFolder(DRIVE_FOLDER_ID, googleDriveAccessToken);
-        } catch (err) {
-          if (err.message === 'TOKEN_EXPIRED') {
-            googleDriveAccessToken = null;
-            localStorage.removeItem('k0ye1_drive_access_token');
+        if (apiKey) {
+          files = await fetchFilesFromDriveFolder(DRIVE_FOLDER_ID, { apiKey });
+        } else {
+          if (!googleDriveAccessToken) {
             await requestDriveAccessToken();
-            files = await fetchFilesFromDriveFolder(DRIVE_FOLDER_ID, googleDriveAccessToken);
-          } else {
-            throw err;
+          }
+          try {
+            files = await fetchFilesFromDriveFolder(DRIVE_FOLDER_ID, { token: googleDriveAccessToken });
+          } catch (err) {
+            if (err.message === 'TOKEN_EXPIRED') {
+              googleDriveAccessToken = null;
+              localStorage.removeItem('k0ye1_drive_access_token');
+              await requestDriveAccessToken();
+              files = await fetchFilesFromDriveFolder(DRIVE_FOLDER_ID, { token: googleDriveAccessToken });
+            } else {
+              throw err;
+            }
           }
         }
 
@@ -1920,7 +1953,7 @@
         console.error('Drive sync error:', err);
         renderDriveModalList('');
         if (!silent) {
-          alert(`⚠️ Не удалось загрузить список из папки Liquid Hub: ${err.message}\n\nПроверьте, что сайт открыт на https://k0ye1.github.io и в Google Cloud Console включён Google Drive API.`);
+          alert(`⚠️ Не удалось загрузить список из папки Liquid Hub: ${err.message}\n\nЧтобы не было бета-теста Google: вставьте ваш API Key (вкладка 🔑 API Key выше) и откройте папку по ссылке для чтения, либо нажмите Publish App в Google Cloud Console.`);
         }
       }
     }
