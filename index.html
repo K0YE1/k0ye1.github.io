@@ -12,7 +12,8 @@ body{background:var(--paper);color:var(--fg);font:15px/1.5 -apple-system,BlinkMa
 .btn.del{display:none;border-color:rgba(239,68,68,.5);color:#fca5a5;background:rgba(239,68,68,.16)}
 body.adm .btn.del{display:inline-flex;align-items:center;justify-content:center}
 .hero{display:grid;grid-template-columns:1.2fr .8fr;gap:24px;align-items:center;padding:28px 0}
-.slab{width:min(230px,68vw);aspect-ratio:9/16;margin-inline:auto;border-radius:30px;padding:16px;border:2px solid var(--ember);background:radial-gradient(circle at 50% 30%,#18263d,#07080c 74%);display:flex;flex-direction:column;justify-content:space-between}
+.slab{width:min(230px,68vw);aspect-ratio:9/16;margin-inline:auto;border-radius:30px;border:2px solid var(--ember);overflow:hidden;background:#07080c}
+.slab img{width:100%;height:100%;object-fit:cover;display:block}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
 .tools .inp{flex:1 1 220px;cursor:text}
 .adm-box{display:none;gap:10px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));padding:16px;margin-bottom:18px;border-radius:16px;background:var(--card);border:1px solid var(--ember)}
@@ -35,11 +36,11 @@ body.adm .adm-box{display:grid}
 <header class="bar">
   <strong id="mark" style="cursor:pointer;user-select:none">MI · 小米 MIX Alpha</strong>
   <div style="display:flex;align-items:center;gap:8px">
-    <button type="button" class="btn" id="sndBtn">Музыка: выкл</button>
+    <button type="button" class="btn" id="sndBtn">Музыка: вкл</button>
     <input type="range" id="sndVol" min="0" max="1" step="0.05" value="0.35" style="width:68px;accent-color:var(--ember)">
   </div>
 </header>
-<video id="bgm" src="music.mp4" loop preload="auto" playsinline hidden></video>
+<video id="bgm" src="music.mp4" autoplay loop preload="auto" playsinline hidden></video>
 <main class="wrap">
   <section class="hero">
     <div>
@@ -47,9 +48,7 @@ body.adm .adm-box{display:grid}
       <p style="color:var(--fade)">Системные утилиты, живые обои и виджеты граней под смартфоны Android.</p>
     </div>
     <div class="slab" id="slab">
-      <div style="font-size:12px;color:var(--fade)">5G · 98%</div>
-      <div style="font-size:38px;font-weight:300">15:30</div>
-      <div style="font-size:12px;color:#ffb078">Surround Display 180.6%</div>
+      <img src="mix.jpg" alt="小米 MIX Alpha">
     </div>
   </section>
   <div class="tools">
@@ -113,7 +112,7 @@ const flipAdm=()=>document.body.classList.toggle("adm");
 let buf="",taps=0,timer;
 addEventListener("keydown",e=>{if(!/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName)&&e.key.length===1){buf=(buf+e.key.toLowerCase()).slice(-5);if(buf==="koyel"){buf="";flipAdm()}}});
 $("mark").onclick=()=>{taps++;clearTimeout(timer);timer=setTimeout(()=>taps=0,1100);if(taps>4){taps=0;flipAdm()}};
-  $("q").oninput=draw;
+$("q").oninput=draw;
 document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{
   flt=b.dataset.f;
   document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b));
@@ -136,9 +135,17 @@ $("grid").onclick=e=>{
 };
 $("expBtn").onclick=()=>navigator.clipboard?.writeText(JSON.stringify(list,null,2));
 $("rstBtn").onclick=()=>{list=structuredClone(BASE);save();draw()};
-const bgm=$("bgm"),sb=$("sndBtn"),sv=$("sndVol");bgm.volume=+sv.value;
-const ui=()=>sb.textContent=!bgm.paused?"Музыка: вкл":"Музыка: выкл";
-sb.onclick=()=>{bgm.paused?bgm.play().then(ui).catch(()=>{}):(bgm.pause(),ui())};
-sv.oninput=()=>{bgm.volume=+sv.value;if(bgm.volume>0&&bgm.paused)bgm.play().then(ui).catch(()=>{})};
+const bgm=$("bgm"),sb=$("sndBtn"),sv=$("sndVol");
+bgm.volume=+sv.value;
+let wantPlay=true;
+const ui=()=>sb.textContent=wantPlay&&!bgm.paused?"Музыка: вкл":"Музыка: выкл";
+const tryPlay=()=>{if(!wantPlay)return;bgm.play().then(ui).catch(ui)};
+["pointerdown","keydown"].forEach(ev=>addEventListener(ev,e=>{if(e.target!==sb&&wantPlay&&bgm.paused)tryPlay()},{passive:true}));
+tryPlay();
+sb.onclick=()=>{
+  if(bgm.paused){wantPlay=true;tryPlay()}
+  else{wantPlay=false;bgm.pause();ui()}
+};
+sv.oninput=()=>{bgm.volume=+sv.value;if(bgm.volume>0&&bgm.paused){wantPlay=true;tryPlay()}};
 
 draw();</script></body></html>
