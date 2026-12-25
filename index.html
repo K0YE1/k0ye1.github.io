@@ -7,18 +7,20 @@ body::before{content:"";position:fixed;inset:-24px;z-index:-1;background:center/
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--paper);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100svh;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0px)}
 .wrap{width:min(1140px,100% - 28px);margin-inline:auto}
-.btn,.chip,.inp{min-height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:var(--card);color:var(--fg);padding:9px 14px;font-size:14px;cursor:pointer}
-.btn.hot,.chip.on{background:var(--ember);border-color:var(--ember);color:#fff;font-weight:600}
+.btn,.inp{min-height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:var(--card);color:var(--fg);padding:9px 14px;font-size:14px;cursor:pointer}
+.btn.hot{background:var(--ember);border-color:var(--ember);color:#fff;font-weight:600}
 .btn.del{display:none;border-color:rgba(239,68,68,.5);color:#fca5a5;background:rgba(239,68,68,.16)}
 body.adm .btn.del{display:inline-flex;align-items:center;justify-content:center}
-.slab{width:fit-content;max-width:min(230px,68vw);margin-inline:auto;border-radius:16px;border:2px solid var(--ember);overflow:hidden;background:#07080c}
-.slab img{display:block;max-width:100%;max-height:420px;width:auto;height:auto}
-.slab img{width:100%;height:100%;object-fit:cover;display:block}
+.hero{display:grid;grid-template-columns:1fr auto;align-items:center;gap:24px;padding:24px 0 8px}
+.slab{width:fit-content;max-width:min(230px,68vw);margin-inline:auto;border-radius:16px;overflow:hidden;background:transparent}
+.slab img{width:100%;height:100%;max-height:420px;object-fit:cover;display:block}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
 .tools .inp{flex:1 1 220px;cursor:text}
 .adm-box{display:none;gap:10px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));padding:16px;margin-bottom:18px;border-radius:16px;background:var(--card);border:1px solid var(--ember)}
 body.adm .adm-box{display:grid}
 .adm-box .full{grid-column:1/-1}
+.file-lbl{display:flex;align-items:center;justify-content:center;text-align:center}
+.file-lbl input{display:none}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding-bottom:32px}
 .item{background:var(--card);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;backdrop-filter:blur(10px)}
 .item img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px}
@@ -33,19 +35,21 @@ body.adm .adm-box{display:grid}
 @media(max-width:680px){.hero,.grid,.adm-box{grid-template-columns:1fr}.inp{font-size:16px}}
 </style></head>
 <body>
+<video id="bgm" src="music.mp4" autoplay loop preload="auto" playsinline hidden></video>
+<script>
+(()=>{const v=document.getElementById("bgm");v.volume=0.35;v.play().catch(()=>{})})();
+</script>
 <header class="bar">
   <strong id="mark" style="cursor:pointer;user-select:none">MI · 小米 MIX Alpha</strong>
   <div style="display:flex;align-items:center;gap:8px">
-    <button type="button" class="btn" id="sndBtn">Музыка: вкл</button>
+    <button type="button" class="btn" id="sndBtn">вкл</button>
     <input type="range" id="sndVol" min="0" max="1" step="0.05" value="0.35" style="width:68px;accent-color:var(--ember)">
   </div>
 </header>
-<video id="bgm" src="music.mp4" autoplay loop preload="auto" playsinline hidden></video>
 <main class="wrap">
   <section class="hero">
     <div>
-      <h1 style="font-size:clamp(1.8rem,4vw,3rem);line-height:1.12;margin-bottom:10px">Порты приложений с 小米 MIX Alpha</h1>
-      <p style="color:var(--fade)">Системные утилиты, живые обои и виджеты граней под смартфоны Android.</p>
+      <p style="font-size:clamp(1.2rem,2.4vw,1.75rem);line-height:1.35">MI MIX Alpha, Concept Phone<br>Пересоздание эксклюзивных приложений от концептного Mix Alpha на обычные телефоны</p>
     </div>
     <div class="slab" id="slab">
       <img src="mix.jpg" alt="小米 MIX Alpha">
@@ -53,23 +57,18 @@ body.adm .adm-box{display:grid}
   </section>
   <div class="tools">
     <input class="inp" id="q" type="search" placeholder="Поиск по названию или тегу...">
-    <button type="button" class="chip on" data-f="all">Все</button>
-    <button type="button" class="chip" data-f="no need root">no need root</button>
-    <button type="button" class="chip" data-f="can Root">can Root</button>
-    <button type="button" class="chip" data-f="Root">Root</button>
   </div>
   <form class="adm-box" id="addForm">
     <input class="inp" name="name" placeholder="Название проги" required>
     <input class="inp" name="url" type="url" placeholder="Ссылка на скачивание (https://...)" required>
     <select class="inp" name="tag">
-      <option value="no need root">no need root</option>
-      <option value="can Root">can Root</option>
+      <option value="не нужен рут">не нужен рут</option>
+      <option value="можно с рут">можно с рут</option>
       <option value="Root">Root</option>
     </select>
-    <input class="inp" id="picFile" type="file" accept="image/*">
+    <label class="inp file-lbl" id="picLbl">выберите фото<input id="picFile" type="file" accept="image/*"></label>
     <input class="inp full" name="picUrl" placeholder="Или прямая ссылка на фото (URL)">
     <button type="submit" class="btn hot">Добавить</button>
-    <button type="button" class="btn" id="expBtn">Экспорт JSON</button>
     <button type="button" class="btn" id="rstBtn">Сбросить</button>
   </form>
   <section class="grid" id="grid"></section>
@@ -84,42 +83,34 @@ const W=["wallpaper.jpg","wallpaper.png","wallpaper.webp"];
   im.src=W[i];
 })(0);
 
-const BASE=[
-  {id:"a1",name:"MIUI System Launcher Alpha",tag:"no need root",url:"https://example.com",pic:""},
-  {id:"a2",name:"Edge Status Overlay",tag:"can Root",url:"https://example.com",pic:""},
-  {id:"a3",name:"108MP Camera UI Mod",tag:"Root",url:"https://example.com",pic:""}
-];
-const KEY="alpha_vault_v1";
-const TAG_CLS={"Root":"r-yes","can Root":"r-can","no need root":"r-no"};
+const BASE=[];
+const KEY="alpha_vault_v2";
+const TAG_CLS={"Root":"r-yes","можно с рут":"r-can","не нужен рут":"r-no"};
 let list=(()=>{try{const s=JSON.parse(localStorage.getItem(KEY));return Array.isArray(s)?s:structuredClone(BASE)}catch{return structuredClone(BASE)}})();
-let flt="all",picData="";
+let picData="";
 
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"'"}[c]));
 const safeUrl=u=>/^https?:\/\//i.test(String(u||"").trim())?String(u).trim():"";
 const safePic=p=>{const v=String(p||"").trim();return /^https?:\/\//i.test(v)||/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(v)?v:""};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(list))}catch{alert("Память браузера заполнена — укажи фото ссылкой.")}};
 
 function draw(){
   const term=$("q").value.trim().toLowerCase();
-  const rows=list.filter(x=>(flt==="all"||x.tag===flt)&&((x.name||"").toLowerCase().includes(term)||(x.tag||"").toLowerCase().includes(term)));
+  const rows=list.filter(x=>(x.name||"").toLowerCase().includes(term)||(x.tag||"").toLowerCase().includes(term));
   $("grid").innerHTML=rows.map(x=>{
-    const p=safePic(x.pic),href=safeUrl(x.url),t=x.tag||"no need root";
+    const p=safePic(x.pic),href=safeUrl(x.url),t=x.tag||"не нужен рут";
     return `<article class="item">${p?`<img src="${esc(p)}" alt="${esc(x.name)}">`:""}<div class="tags"><span class="tag ${TAG_CLS[t]||"r-no"}">${esc(t)}</span></div><h3>${esc(x.name)}</h3><div class="row">${href?`<a class="btn hot" style="text-align:center;text-decoration:none" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Скачать</a>`:`<span class="btn">Нет ссылки</span>`}<button type="button" class="btn del" data-del="${esc(x.id)}">Удалить</button></div></article>`;
-  }).join("")||`<p style="color:var(--fade)">Ничего не найдено.</p>`;
+  }).join("");
 }
 const flipAdm=()=>document.body.classList.toggle("adm");
 let buf="",taps=0,timer;
 addEventListener("keydown",e=>{if(!/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName)&&e.key.length===1){buf=(buf+e.key.toLowerCase()).slice(-5);if(buf==="koyel"){buf="";flipAdm()}}});
 $("mark").onclick=()=>{taps++;clearTimeout(timer);timer=setTimeout(()=>taps=0,1100);if(taps>4){taps=0;flipAdm()}};
 $("q").oninput=draw;
-document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{
-  flt=b.dataset.f;
-  document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b));
-  draw();
-});
 $("picFile").onchange=e=>{
   const f=e.target.files[0];if(!f)return;
+  $("picLbl").childNodes[0].textContent=f.name;
   const r=new FileReader();
   r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,560/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*s|0;c.height=im.height*s|0;c.getContext("2d").drawImage(im,0,0,c.width,c.height);picData=c.toDataURL("image/webp",.8)};im.src=r.result};
   r.readAsDataURL(f);
@@ -127,20 +118,19 @@ $("picFile").onchange=e=>{
 $("addForm").onsubmit=e=>{
   e.preventDefault();const d=new FormData(e.target);
   list.unshift({id:"p"+Date.now(),name:d.get("name").trim(),tag:d.get("tag"),url:d.get("url").trim(),pic:picData||d.get("picUrl").trim()});
-  picData="";e.target.reset();save();draw();
+  picData="";e.target.reset();$("picLbl").childNodes[0].textContent="выберите фото";save();draw();
 };
 $("grid").onclick=e=>{
   const id=e.target.dataset.del;if(!id)return;
   list=list.filter(x=>x.id!==id);save();draw();
 };
-$("expBtn").onclick=()=>navigator.clipboard?.writeText(JSON.stringify(list,null,2));
 $("rstBtn").onclick=()=>{list=structuredClone(BASE);save();draw()};
 const bgm=$("bgm"),sb=$("sndBtn"),sv=$("sndVol");
 bgm.volume=+sv.value;
 let wantPlay=true;
-const ui=()=>sb.textContent=wantPlay&&!bgm.paused?"Музыка: вкл":"Музыка: выкл";
+const ui=()=>sb.textContent=wantPlay&&!bgm.paused?"вкл":"выкл";
 const tryPlay=()=>{if(!wantPlay)return;bgm.play().then(ui).catch(ui)};
-["pointerdown","keydown"].forEach(ev=>addEventListener(ev,e=>{if(e.target!==sb&&wantPlay&&bgm.paused)tryPlay()},{passive:true}));
+["pointerdown","keydown","touchstart","scroll"].forEach(ev=>addEventListener(ev,e=>{if(e.target!==sb&&wantPlay&&bgm.paused)tryPlay()},{passive:true}));
 tryPlay();
 sb.onclick=()=>{
   if(bgm.paused){wantPlay=true;tryPlay()}
