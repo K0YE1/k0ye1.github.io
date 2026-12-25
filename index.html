@@ -21,6 +21,7 @@ body.adm .adm-box{display:grid}
 .adm-box .full{grid-column:1/-1}
 .file-lbl{display:flex;align-items:center;justify-content:center;text-align:center}
 .file-lbl input{display:none}
+.status{font-size:13px;color:var(--fade);align-self:center}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding-bottom:32px}
 .item{background:var(--card);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;backdrop-filter:blur(10px)}
 .item img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px}
@@ -59,6 +60,7 @@ body.adm .adm-box{display:grid}
     <input class="inp" id="q" type="search" placeholder="Поиск по названию или тегу...">
   </div>
   <form class="adm-box" id="addForm">
+    <input class="inp full" id="ghTok" type="password" placeholder="GitHub Token (Contents: Read and write)" autocomplete="off">
     <input class="inp" name="name" placeholder="Название проги" required>
     <input class="inp" name="url" type="url" placeholder="Ссылка на скачивание (https://...)" required>
     <select class="inp" name="tag">
@@ -68,12 +70,15 @@ body.adm .adm-box{display:grid}
     </select>
     <label class="inp file-lbl" id="picLbl">выберите фото<input id="picFile" type="file" accept="image/*"></label>
     <input class="inp full" name="picUrl" placeholder="Или прямая ссылка на фото (URL)">
-    <button type="submit" class="btn hot">Добавить</button>
-    <button type="button" class="btn" id="rstBtn">Сбросить</button>
+    <button type="submit" class="btn hot" id="subBtn">Добавить</button>
+    <button type="button" class="btn" id="rstBtn">Обновить</button>
+    <span class="status full" id="admMsg"></span>
   </form>
   <section class="grid" id="grid"></section>
 </main>
 <script>
+const GH={owner:"K0YE1",repo:"k0ye1.github.io",branch:"mix",dataPath:"Apps.json"};
+const API="https://github.com";
 const W=["wallpaper.jpg","wallpaper.png","wallpaper.webp"];
 (function bg(i){
   if(i>=W.length)return;
@@ -83,17 +88,68 @@ const W=["wallpaper.jpg","wallpaper.png","wallpaper.webp"];
   im.src=W[i];
 })(0);
 
-const BASE=[];
-const KEY="alpha_vault_v2";
 const TAG_CLS={"Root":"r-yes","можно с рут":"r-can","не нужен рут":"r-no"};
-let list=(()=>{try{const s=JSON.parse(localStorage.getItem(KEY));return Array.isArray(s)?s:structuredClone(BASE)}catch{return structuredClone(BASE)}})();
-let picData="";
-
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"'"}[c]));
 const safeUrl=u=>/^https?:\/\//i.test(String(u||"").trim())?String(u).trim():"";
-const safePic=p=>{const v=String(p||"").trim();return /^https?:\/\//i.test(v)||/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(v)?v:""};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(list))}catch{alert("Память браузера заполнена — укажи фото ссылкой.")}};
+const safePic=p=>{
+  const v=String(p||"").trim();
+  return /^(https?:\/\/|screens\/)/i.test(v)?v:"";
+};
+const say=t=>$("admMsg").textContent=t;
+
+let list=[],pickedFile=null;
+$("ghTok").value=localStorage.getItem("alpha_gh_tok")||"";
+$("ghTok").oninput=e=>localStorage.setItem("alpha_gh_tok",e.target.value.trim());
+
+const encPath=p=>p.split("/").map(encodeURIComponent).join("/");
+const strToB64=s=>{
+  const bytes=new TextEncoder().encode(s);
+  let bin="";
+  for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  return btoa(bin);
+};
+const bufToB64=buf=>{
+  const bytes=new Uint8Array(buf);
+  let bin="";
+  for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  return btoa(bin);
+};
+const slugName=s=>{
+  const clean=s.trim().replace(/[\\/:*?"<>|#%]+/g,"_").replace(/\s+/g,"_");
+  return clean||("app_"+Date.now());
+};
+
+async function ghGetSha(path,tok){
+  const r=await fetch(`${API}/repos/${GH.owner}/${GH.repo}/contents/${encPath(path)}?ref=${GH.branch}`,{
+    headers:{Authorization:`Bearer ${tok}`,Accept:"application/vnd.github+json"}
+  });
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error(`GitHub GET ${r.status}`);
+  return (await r.json()).sha||null;
+}
+
+async function ghPut(path,contentB64,message,tok){
+  const sha=await ghGetSha(path,tok);
+  const body={message,content:contentB64,branch:GH.branch};
+  if(sha)body.sha=sha;
+  const r=await fetch(`${API}/repos/${GH.owner}/${GH.repo}/contents/${encPath(path)}`,{
+    method:"PUT",
+    headers:{Authorization:`Bearer ${tok}`,Accept:"application/vnd.github+json","Content-Type":"application/json"},
+    body:JSON.stringify(body)
+  });
+  if(!r.ok)throw new Error(`GitHub PUT ${r.status}: ${await r.text()}`);
+}
+
+async function loadList(){
+  try{
+    const r=await fetch(`${GH.dataPath}?t=${Date.now()}`,{cache:"no-store"});
+    if(!r.ok){list=[];draw();return}
+    const data=await r.json();
+    list=Array.isArray(data)?data:[];
+  }catch{list=[]}
+  draw();
+}
 
 function draw(){
   const term=$("q").value.trim().toLowerCase();
@@ -103,28 +159,71 @@ function draw(){
     return `<article class="item">${p?`<img src="${esc(p)}" alt="${esc(x.name)}">`:""}<div class="tags"><span class="tag ${TAG_CLS[t]||"r-no"}">${esc(t)}</span></div><h3>${esc(x.name)}</h3><div class="row">${href?`<a class="btn hot" style="text-align:center;text-decoration:none" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Скачать</a>`:`<span class="btn">Нет ссылки</span>`}<button type="button" class="btn del" data-del="${esc(x.id)}">Удалить</button></div></article>`;
   }).join("");
 }
+
 const flipAdm=()=>document.body.classList.toggle("adm");
 let buf="",taps=0,timer;
 addEventListener("keydown",e=>{if(!/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName)&&e.key.length===1){buf=(buf+e.key.toLowerCase()).slice(-5);if(buf==="koyel"){buf="";flipAdm()}}});
 $("mark").onclick=()=>{taps++;clearTimeout(timer);timer=setTimeout(()=>taps=0,1100);if(taps>4){taps=0;flipAdm()}};
 $("q").oninput=draw;
+
 $("picFile").onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
-  $("picLbl").childNodes[0].textContent=f.name;
-  const r=new FileReader();
-  r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,560/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*s|0;c.height=im.height*s|0;c.getContext("2d").drawImage(im,0,0,c.width,c.height);picData=c.toDataURL("image/webp",.8)};im.src=r.result};
-  r.readAsDataURL(f);
+  const f=e.target.files[0]||null;
+  pickedFile=f;
+  $("picLbl").childNodes[0].textContent=f?f.name:"выберите фото";
 };
-$("addForm").onsubmit=e=>{
-  e.preventDefault();const d=new FormData(e.target);
-  list.unshift({id:"p"+Date.now(),name:d.get("name").trim(),tag:d.get("tag"),url:d.get("url").trim(),pic:picData||d.get("picUrl").trim()});
-  picData="";e.target.reset();$("picLbl").childNodes[0].textContent="выберите фото";save();draw();
+
+$("addForm").onsubmit=async e=>{
+  e.preventDefault();
+  const tok=$("ghTok").value.trim();
+  if(!tok){say("Вставь GitHub Token.");return}
+  const d=new FormData(e.target);
+  const name=d.get("name").trim();
+  const url=d.get("url").trim();
+  const tag=d.get("tag");
+  let pic=d.get("picUrl").trim();
+
+  $("subBtn").disabled=true;
+  try{
+    if(pickedFile){
+      const ext=(pickedFile.name.split(".").pop()||"png").toLowerCase().replace(/[^a-z0-9]/g,"")||"png";
+      const picPath=`screens/${slugName(name)}.${ext}`;
+      say(`Загружаю ${picPath}...`);
+      const b64=bufToB64(await pickedFile.arrayBuffer());
+      await ghPut(picPath,b64,`Add ${picPath}`,tok);
+      pic=picPath;
+    }
+    const next=[{id:"p"+Date.now(),name,tag,url,pic},...list];
+    say("Сохраняю Apps.json...");
+await ghPut(GH.dataPath,strToB64(JSON.stringify(next,null,2)+"\n"),Update ${GH.dataPath},tok);
+list=next;
+pickedFile=null;
+e.target.reset();
+$("ghTok").value=tok;
+$("picLbl").childNodes[0].textContent="выберите фото";
+draw();
+say("Готово. GitHub Pages обновит сайт примерно через минуту.");
+}catch(err){
+say(Ошибка: ${err.message});
+}finally{
+$("subBtn").disabled=false;
+}
 };
-$("grid").onclick=e=>{
-  const id=e.target.dataset.del;if(!id)return;
-  list=list.filter(x=>x.id!==id);save();draw();
+$("grid").onclick=async e=>{
+const id=e.target.dataset.del;if(!id)return;
+const tok=$("ghTok").value.trim();
+if(!tok){say("Вставь GitHub Token для удаления.");return}
+const next=list.filter(x=>x.id!==id);
+try{
+say("Обновляю Apps.json...");
+await ghPut(GH.dataPath,strToB64(JSON.stringify(next,null,2)+"\n"),Remove item from ${GH.dataPath},tok);
+list=next;
+draw();
+say("Удалено из Apps.json.");
+}catch(err){
+say(Ошибка: ${err.message});
+}
 };
-$("rstBtn").onclick=()=>{list=structuredClone(BASE);save();draw()};
+$("rstBtn").onclick=loadList;
 const bgm=$("bgm"),sb=$("sndBtn"),sv=$("sndVol");
 bgm.volume=+sv.value;
 let wantPlay=true;
@@ -133,9 +232,8 @@ const tryPlay=()=>{if(!wantPlay)return;bgm.play().then(ui).catch(ui)};
 ["pointerdown","keydown","touchstart","scroll"].forEach(ev=>addEventListener(ev,e=>{if(e.target!==sb&&wantPlay&&bgm.paused)tryPlay()},{passive:true}));
 tryPlay();
 sb.onclick=()=>{
-  if(bgm.paused){wantPlay=true;tryPlay()}
-  else{wantPlay=false;bgm.pause();ui()}
+if(bgm.paused){wantPlay=true;tryPlay()}
+else{wantPlay=false;bgm.pause();ui()}
 };
 sv.oninput=()=>{bgm.volume=+sv.value;if(bgm.volume>0&&bgm.paused){wantPlay=true;tryPlay()}};
-
-draw();</script></body></html>
+loadList();
